@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useApi, request } from "../hooks/useApi.js";
 import CharacterForm, { CharacterValues, UserOption, PokemonEntry, AbilityOption, MoveOption } from "../components/CharacterForm.js";
-import type { CharacterSheetData, EnrichedAbility, EnrichedMove, AppendRowRequest, UpdateRowRequest, SheetData } from "@nul/shared";
+import type { CharacterSheetData, EnrichedAbility, EnrichedMove, AppendRowRequest, UpdateRowRequest, SheetData, SuperClassData } from "@nul/shared";
 import {
   PokemonType,
   parseAbilityData, formatTrigger, formatEffect, formatEffectCondition, EFFECT_CATEGORY_STYLE,
@@ -21,12 +21,6 @@ interface Character extends CharacterValues {
   archetypeData: ArchetypeData | null;
 }
 
-const SUPER_COLORS: Record<string, string> = {
-  "Héroe":"#5865f2", "Villano":"#ed4245", "Ciudadano":"#8e9297",
-};
-const SUPER_EMOJI: Record<string, string> = {
-  "Héroe": "🦸", "Villano": "🦹", "Ciudadano": "🕵️", "Vigilante": "🥷",
-};
 const ARCH_COLORS: Record<string, string> = {
   Defense:"#3ba55c", Offense:"#ed4245", Support:"#faa61a",
 };
@@ -132,6 +126,7 @@ export default function Characters({ userFilter, userLabel, onBack }: Props) {
   const { data: pokedexData,    call: callPokedex    } = useApi<PokemonEntry[]>();
   const { data: abilitiesData,  call: callAbilities  } = useApi<AbilityData[]>();
   const { data: movesData,      call: callMoves      } = useApi<MoveData[]>();
+  const { data: superClassesData, call: callSuperClasses } = useApi<SuperClassData[]>();
   const [showAdd, setShowAdd]     = useState(false);
   const [editing, setEditing]     = useState<Character | null>(null);
   const [saving, setSaving]       = useState(false);
@@ -142,6 +137,7 @@ export default function Characters({ userFilter, userLabel, onBack }: Props) {
   useEffect(() => { callPokedex("/pokedex"); }, []);
   useEffect(() => { callAbilities("/abilities"); }, []);
   useEffect(() => { callMoves("/moves"); }, []);
+  useEffect(() => { callSuperClasses("/super-classes"); }, []);
 
   const userOptions: UserOption[] = (usersData?.rows ?? []).map((row) => {
     const get = (k: string) => { const f = Object.keys(row).find((x) => x.toLowerCase() === k); return String(f ? (row[f] ?? "") : ""); };
@@ -155,6 +151,10 @@ export default function Characters({ userFilter, userLabel, onBack }: Props) {
   const moveOptions: MoveOption[] = (movesData ?? [])
     .map((m) => ({ id: m.id, name: m.name }))
     .filter((m) => m.id);
+
+  const superClasses = superClassesData ?? [];
+  const findSuper = (name: string) =>
+    superClasses.find((s) => s.name.toLowerCase() === name.toLowerCase());
 
   const chars = data ? parseChars(data) : [];
 
@@ -231,7 +231,9 @@ export default function Characters({ userFilter, userLabel, onBack }: Props) {
         ) : (
           <div style={s.grid}>
             {chars.map((c) => {
-              const superColor = SUPER_COLORS[c.super] ?? "#555";
+              const superClass = findSuper(c.super);
+              const superColor = superClass?.color || "#555";
+              const superIcon  = superClass?.icon  || "";
               const moves = [c.move1, c.move2, c.move3, c.move4].filter(Boolean);
               return (
                 <div key={c.rowIndex} style={{ ...s.card, borderLeftColor: superColor }}
@@ -247,7 +249,7 @@ export default function Characters({ userFilter, userLabel, onBack }: Props) {
                       {c.isPublic === "FALSE" && (
                         <span className="badge" style={{ background: "transparent", color: "var(--text-muted)", border: "1px solid var(--border)", fontSize: 10 }}>🔒 Privado</span>
                       )}
-                      <span className="badge" style={{ background: "transparent", color: superColor, border: `1px solid ${superColor}` }}>{SUPER_EMOJI[c.super] ? `${SUPER_EMOJI[c.super]} ` : ""}{c.super}</span>
+                      <span className="badge" style={{ background: "transparent", color: superColor, border: `1px solid ${superColor}` }}>{superIcon ? `${superIcon} ` : ""}{c.super}</span>
                       <span className="badge" style={{ background: "transparent", color: ARCH_COLORS[c.archetype] ?? "var(--text-muted)", border: `1px solid ${ARCH_COLORS[c.archetype] ?? "var(--border)"}` }}>
                         {c.archetypeData?.emoji ? `${c.archetypeData.emoji} ` : ""}{c.archetype}
                       </span>
@@ -445,6 +447,7 @@ export default function Characters({ userFilter, userLabel, onBack }: Props) {
               pokedex={pokedexData ?? []}
               abilities={abilityOptions}
               moves={moveOptions}
+              superClasses={superClasses}
               isEdit={false} saving={saving} error={saveError}
               onSubmit={handleAdd} onClose={() => setShowAdd(false)}
             />
@@ -462,6 +465,7 @@ export default function Characters({ userFilter, userLabel, onBack }: Props) {
               pokedex={pokedexData ?? []}
               abilities={abilityOptions}
               moves={moveOptions}
+              superClasses={superClasses}
               isEdit={true} saving={saving} error={saveError}
               onSubmit={handleEdit} onClose={() => setEditing(null)}
             />

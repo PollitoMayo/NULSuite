@@ -8,3 +8,4 @@ export * from "./rpg/effects.js";
 export * from "./rpg/ability.js";
 export * from "./rpg/move.js";
 export * from "./rpg/archetype.js";
+export * from "./rpg/super-class.js";

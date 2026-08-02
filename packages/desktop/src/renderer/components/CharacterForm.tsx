@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { PokemonType } from "@nul/shared";
+import type { SuperClassData } from "@nul/shared";
 
 export interface CharacterValues {
   user: string; name: string; superName: string; super: string; age: string;
@@ -38,6 +39,7 @@ interface Props {
   pokedex?: PokemonEntry[];
   abilities?: AbilityOption[];
   moves?: MoveOption[];
+  superClasses?: SuperClassData[];
   isEdit: boolean;
   saving: boolean;
   error: string | null;
@@ -45,20 +47,21 @@ interface Props {
   onClose: () => void;
 }
 
-const SUPER_TYPES = ["Héroe", "Villano", "Ciudadano"];
 const GENDERS     = ["Femenino", "Masculino", "No Binario"];
 const ARCHETYPES  = ["Defense", "Offense", "Support"];
 const ALL_TYPES   = PokemonType.all();
 
 const EMPTY: CharacterValues = {
-  user: "", name: "", superName: "", super: SUPER_TYPES[0], age: "", birthday: "",
+  user: "", name: "", superName: "", super: "", age: "", birthday: "",
   gender: GENDERS[0], height: "", pokemon: "", pokemonId: "", type1: "normal", type2: "",
   ability: "", move1: "", move2: "", move3: "", move4: "", archetype: ARCHETYPES[0],
   isPublic: "TRUE",
 };
 
-export default function CharacterForm({ initial, lockUser, users, pokedex, abilities, moves, isEdit, saving, error, onSubmit, onClose }: Props) {
-  const [v, setV] = useState<CharacterValues>({ ...EMPTY, ...initial });
+export default function CharacterForm({ initial, lockUser, users, pokedex, abilities, moves, superClasses, isEdit, saving, error, onSubmit, onClose }: Props) {
+  const superOptions = superClasses ?? [];
+  const initialSuper = initial?.super ?? superOptions[0]?.name ?? "";
+  const [v, setV] = useState<CharacterValues>({ ...EMPTY, ...initial, super: initialSuper });
   const set = (key: keyof CharacterValues) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setV((prev) => ({ ...prev, [key]: e.target.value }));
 
@@ -126,7 +129,17 @@ export default function CharacterForm({ initial, lockUser, users, pokedex, abili
           <div className="form-grid">
             {field("Nombre", "name", { placeholder: "ej: Kira Yagami" })}
             {field("Nombre Super", "superName", { placeholder: "ej: Light", optional: true })}
-            {select("Super", "super", SUPER_TYPES)}
+            <div>
+              <label>Super{reqTag}</label>
+              <select value={v.super} onChange={set("super")} required>
+                {superOptions.length === 0 && <option value="">— Cargando —</option>}
+                {superOptions.map((s) => (
+                  <option key={s.id || s.name} value={s.name}>
+                    {s.icon ? `${s.icon} ${s.name}` : s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
             {select("Arquetipo", "archetype", ARCHETYPES)}
             <div>
               <label>Público</label>

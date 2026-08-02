@@ -20,6 +20,7 @@ import abilitiesRoutes from "./routes/abilities.js";
 import movesRoutes      from "./routes/moves.js";
 import archetypesRoutes from "./routes/archetypes.js";
 import pokedexRoutes    from "./routes/pokedex.js";
+import superClassesRoutes from "./routes/super-classes.js";
 
 (async () => {
   const app = Fastify({ logger: true });
@@ -34,6 +35,7 @@ import pokedexRoutes    from "./routes/pokedex.js";
   await app.register(movesRoutes,       { prefix: "/api" });
   await app.register(archetypesRoutes,  { prefix: "/api" });
   await app.register(pokedexRoutes,     { prefix: "/api" });
+  await app.register(superClassesRoutes, { prefix: "/api" });
 
   app.get("/health", async () => ({ ok: true }));
 
