@@ -22,6 +22,9 @@ importers:
       discord.js:
         specifier: ^14.26.4
         version: 14.26.4
+      googleapis:
+        specifier: ^148.0.0
+        version: 148.0.0(encoding@0.1.13)
     devDependencies:
       '@types/node':
         specifier: ^25.9.1

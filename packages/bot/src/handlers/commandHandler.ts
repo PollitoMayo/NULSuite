@@ -1,6 +1,7 @@
 import { readdirSync } from "fs";
 import { join } from "path";
 import { ExtendedClient } from "../types/ExtendedClient.js";
+import { isCommandGroup, type Command, type CommandGroup } from "../types/Command.js";
 
 export async function loadCommands(client: ExtendedClient): Promise<void> {
   const commandsPath = join(__dirname, "..", "commands");
@@ -9,12 +10,20 @@ export async function loadCommands(client: ExtendedClient): Promise<void> {
 
   for (const file of commandFiles) {
     const filePath = join(commandsPath, file);
-    const { command } = await import(filePath);
-    if (command?.data && command?.execute) {
-      client.commands.set(command.data.name, command);
-      console.log(`[Commands] Loaded: ${command.data.name}`);
+    const mod = await import(filePath);
+    const entry = (mod.command ?? mod.commandGroup) as Command | CommandGroup | undefined;
+    if (!entry?.data) {
+      console.warn(`[Commands] Skipping ${file}: missing command/commandGroup export`);
+      continue;
+    }
+    if (isCommandGroup(entry)) {
+      for (const [subName, sub] of Object.entries(entry.subcommands)) {
+        client.commands.set(`${entry.data.name}/${subName}`, sub);
+        console.log(`[Commands] Loaded: ${entry.data.name} ${subName}`);
+      }
     } else {
-      console.warn(`[Commands] Skipping ${file}: missing data or execute`);
+      client.commands.set(entry.data.name, entry);
+      console.log(`[Commands] Loaded: ${entry.data.name}`);
     }
   }
 }

@@ -3,17 +3,39 @@ import { ExtendedClient } from "../types/ExtendedClient.js";
 
 const COMMAND_TIMEOUT_MS = 10_000;
 
+function lookupKey(
+  group: string | null,
+  subcommand: string,
+): string {
+  return group ? `${group}/${subcommand}` : subcommand;
+}
+
 export const event = {
   name: Events.InteractionCreate,
   once: false,
   async execute(interaction: Interaction, client: ExtendedClient) {
+    if (interaction.isAutocomplete()) {
+      if (interaction.commandName !== "nul") return;
+      const group = interaction.options.getSubcommandGroup(false);
+      const subcommand = interaction.options.getSubcommand();
+      const command = client.commands.get(lookupKey(group, subcommand));
+      if (!command?.autocomplete) return;
+      try {
+        await command.autocomplete(interaction);
+      } catch (error) {
+        console.error(`[Autocomplete] Error in /nul ${group ?? ""} ${subcommand}:`, error);
+      }
+      return;
+    }
+
     if (!interaction.isChatInputCommand()) return;
     if (interaction.commandName !== "nul") return;
 
-    const subcommandName = interaction.options.getSubcommand();
-    const command = client.commands.get(subcommandName);
+    const group = interaction.options.getSubcommandGroup(false);
+    const subcommand = interaction.options.getSubcommand();
+    const command = client.commands.get(lookupKey(group, subcommand));
     if (!command) {
-      console.warn(`[Commands] Unknown subcommand: /nul ${subcommandName}`);
+      console.warn(`[Commands] Unknown subcommand: /nul ${group ?? ""} ${subcommand}`);
       return;
     }
 
@@ -30,7 +52,7 @@ export const event = {
     try {
       await Promise.race([command.execute(interaction), timeout]);
     } catch (error) {
-      console.error(`[Commands] Error in /nul ${subcommandName}:`, error);
+      console.error(`[Commands] Error in /nul ${group ?? ""} ${subcommand}:`, error);
       const content =
         error instanceof Error && error.message === "Command timed out"
           ? "This command took too long to respond."
