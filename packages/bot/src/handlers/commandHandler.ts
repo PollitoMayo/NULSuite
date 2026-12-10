@@ -1,7 +1,14 @@
 import { readdirSync } from "fs";
 import { join } from "path";
 import { ExtendedClient } from "../types/ExtendedClient.js";
-import { isCommandGroup, type Command, type CommandGroup } from "../types/Command.js";
+import {
+  isCommandGroup,
+  isContextMenuCommand,
+  type Command,
+  type CommandGroup,
+  type CommandModule,
+  type ContextMenuCommand,
+} from "../types/Command.js";
 
 export async function loadCommands(client: ExtendedClient): Promise<void> {
   const commandsPath = join(__dirname, "..", "commands");
@@ -11,19 +18,22 @@ export async function loadCommands(client: ExtendedClient): Promise<void> {
   for (const file of commandFiles) {
     const filePath = join(commandsPath, file);
     const mod = await import(filePath);
-    const entry = (mod.command ?? mod.commandGroup) as Command | CommandGroup | undefined;
+    const entry = (mod.command ?? mod.commandGroup ?? mod.contextMenuCommand) as CommandModule | undefined;
     if (!entry?.data) {
-      console.warn(`[Commands] Skipping ${file}: missing command/commandGroup export`);
+      console.warn(`[Commands] Skipping ${file}: missing command/commandGroup/contextMenuCommand export`);
       continue;
     }
     if (isCommandGroup(entry)) {
       for (const [subName, sub] of Object.entries(entry.subcommands)) {
-        client.commands.set(`${entry.data.name}/${subName}`, sub);
+        client.commands.set(`${entry.data.name}/${subName}`, sub as Command);
         console.log(`[Commands] Loaded: ${entry.data.name} ${subName}`);
       }
+    } else if (isContextMenuCommand(entry)) {
+      client.contextMenuCommands.set(entry.data.name, entry as ContextMenuCommand);
+      console.log(`[Commands] Loaded context menu: ${entry.data.name}`);
     } else {
-      client.commands.set(entry.data.name, entry);
-      console.log(`[Commands] Loaded: ${entry.data.name}`);
+      client.commands.set((entry as Command).data.name, entry as Command);
+      console.log(`[Commands] Loaded: ${(entry as Command).data.name}`);
     }
   }
 }

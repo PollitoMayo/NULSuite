@@ -1,7 +1,11 @@
 import { readdirSync } from "fs";
 import { join } from "path";
 import { REST, Routes, SlashCommandBuilder } from "discord.js";
-import { isCommandGroup, type Command, type CommandGroup } from "./types/Command.js";
+import {
+  isCommandGroup,
+  isContextMenuCommand,
+  type CommandModule,
+} from "./types/Command.js";
 
 const token = process.env.DISCORD_TOKEN!;
 const clientId = process.env.CLIENT_ID!;
@@ -21,10 +25,12 @@ if (!token || !clientId) {
   const ext = __filename.endsWith(".ts") ? ".ts" : ".js";
   const commandFiles = readdirSync(commandsPath).filter((f) => f.endsWith(ext));
 
+  const contextMenuDefs: object[] = [];
   let totalSubcommands = 0;
+
   for (const file of commandFiles) {
     const mod = await import(join(commandsPath, file));
-    const entry = (mod.command ?? mod.commandGroup) as Command | CommandGroup | undefined;
+    const entry = (mod.command ?? mod.commandGroup ?? mod.contextMenuCommand) as CommandModule | undefined;
     if (!entry?.data) continue;
 
     if (isCommandGroup(entry)) {
@@ -32,6 +38,9 @@ if (!token || !clientId) {
       const names = Object.keys(entry.subcommands);
       totalSubcommands += names.length;
       console.log(`[Deploy] Added group: /nul ${entry.data.name} (${names.join(", ")})`);
+    } else if (isContextMenuCommand(entry)) {
+      contextMenuDefs.push(entry.data.toJSON());
+      console.log(`[Deploy] Added context menu command: ${entry.data.name}`);
     } else {
       nulCommand.addSubcommand(entry.data);
       totalSubcommands += 1;
@@ -39,17 +48,14 @@ if (!token || !clientId) {
     }
   }
 
+  const body = [nulCommand.toJSON(), ...contextMenuDefs];
   const rest = new REST().setToken(token);
 
   if (isDev && guildId) {
-    await rest.put(Routes.applicationGuildCommands(clientId, guildId), {
-      body: [nulCommand.toJSON()],
-    });
-    console.log(`[Deploy] Registered /nul with ${totalSubcommands} subcommand(s) (DEV) in guild ${guildId}`);
+    await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body });
+    console.log(`[Deploy] Registered /nul (${totalSubcommands} subcommand(s)) + ${contextMenuDefs.length} context menu command(s) (DEV) in guild ${guildId}`);
   } else {
-    await rest.put(Routes.applicationCommands(clientId), {
-      body: [nulCommand.toJSON()],
-    });
-    console.log(`[Deploy] Registered /nul with ${totalSubcommands} subcommand(s) (PROD)`);
+    await rest.put(Routes.applicationCommands(clientId), { body });
+    console.log(`[Deploy] Registered /nul (${totalSubcommands} subcommand(s)) + ${contextMenuDefs.length} context menu command(s) (PROD)`);
   }
 })();
