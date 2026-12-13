@@ -5,6 +5,10 @@ import Characters from "./pages/Characters.js";
 import Abilities from "./pages/Abilities.js";
 import Moves from "./pages/Moves.js";
 import Archetypes from "./pages/Archetypes.js";
+import Items from "./pages/Items.js";
+import EconomyUserInventory from "./pages/EconomyUserInventory.js";
+import EconomyCommands from "./pages/EconomyCommands.js";
+import Settings from "./pages/Settings.js";
 import UpdateBanner from "./components/UpdateBanner.js";
 import { getToken, clearToken } from "./hooks/useApi.js";
 
@@ -14,14 +18,21 @@ type View =
   | { page: "abilities" }
   | { page: "moves" }
   | { page: "archetypes" }
+  | { page: "items" }
+  | { page: "economy-user-inventory"; user: User }
+  | { page: "economy-commands" }
+  | { page: "settings" }
   | { page: "user-characters"; user: User };
 
 const NAV = [
-  { id: "users",      label: "Usuarios",    icon: "👥" },
-  { id: "characters", label: "Personajes",  icon: "⚔️" },
-  { id: "abilities",  label: "Habilidades", icon: "⚡" },
-  { id: "moves",      label: "Movimientos", icon: "🥊" },
-  { id: "archetypes", label: "Arquetipos",  icon: "🛡️" },
+  { id: "users",             label: "Usuarios",    icon: "👥" },
+  { id: "characters",        label: "Personajes",  icon: "⚔️" },
+  { id: "abilities",         label: "Habilidades", icon: "⚡" },
+  { id: "moves",             label: "Movimientos", icon: "🥊" },
+  { id: "archetypes",        label: "Arquetipos",  icon: "🛡️" },
+  { id: "items",             label: "Items",       icon: "💰" },
+  { id: "economy-commands",  label: "Economía",    icon: "🏦" },
+  { id: "settings",          label: "Ajustes",     icon: "🔧" },
 ] as const;
 
 export default function App() {
@@ -35,23 +46,37 @@ export default function App() {
 
   if (!authed) return <Login onLogin={() => setAuthed(true)} />;
 
-  const activeNav = view.page === "user-characters" ? "users" : view.page;
+  const activeNav =
+    view.page === "user-characters"         ? "users"
+  : view.page === "economy-user-inventory"  ? "users"
+  : view.page;
 
   function renderContent() {
     if (view.page === "characters") return <Characters />;
     if (view.page === "abilities")  return <Abilities />;
     if (view.page === "moves")      return <Moves />;
     if (view.page === "archetypes") return <Archetypes />;
+    if (view.page === "items")              return <Items />;
+    if (view.page === "economy-user-inventory") {
+      return <EconomyUserInventory user={view.user} onBack={() => setView({ page: "users" })} />;
+    }
+    if (view.page === "economy-commands")   return <EconomyCommands />;
+    if (view.page === "settings")           return <Settings />;
     if (view.page === "user-characters") {
       return (
         <Characters
-          userFilter={view.user.discord}
-          userLabel={`${view.user.username} (@${view.user.discord})`}
+          userFilter={view.user.username}
+          userLabel={`@${view.user.username}`}
           onBack={() => setView({ page: "users" })}
         />
       );
     }
-    return <Users onUserClick={(user) => setView({ page: "user-characters", user })} />;
+    return (
+      <Users
+        onCharacters={(user) => setView({ page: "user-characters", user })}
+        onInventory={(user)  => setView({ page: "economy-user-inventory", user })}
+      />
+    );
   }
 
   return (

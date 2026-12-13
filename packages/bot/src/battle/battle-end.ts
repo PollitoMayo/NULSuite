@@ -9,7 +9,7 @@ import {
   setBattleStatus,
 } from "../db/battles.js";
 import { T } from "../texts.js";
-import type { Battle, BattleParticipant } from "../db/schema.js";
+import type { Battle, BattleParticipant } from "@nul/shared";
 
 /**
  * Checks whether the battle is over (one side wiped). If so, flips

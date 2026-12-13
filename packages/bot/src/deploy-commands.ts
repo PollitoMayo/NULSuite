@@ -6,6 +6,7 @@ import {
   isContextMenuCommand,
   type CommandModule,
 } from "./types/Command.js";
+import { BATTLES_ENABLED, BATTLE_COMMAND_FILES } from "./config.js";
 
 const token = process.env.DISCORD_TOKEN!;
 const clientId = process.env.CLIENT_ID!;
@@ -29,6 +30,10 @@ if (!token || !clientId) {
   let totalSubcommands = 0;
 
   for (const file of commandFiles) {
+    if (!BATTLES_ENABLED && BATTLE_COMMAND_FILES.has(file)) {
+      console.log(`[Deploy] Skipping ${file}: BATALLAS_HABILITADAS is off`);
+      continue;
+    }
     const mod = await import(join(commandsPath, file));
     const entry = (mod.command ?? mod.commandGroup ?? mod.contextMenuCommand) as CommandModule | undefined;
     if (!entry?.data) continue;

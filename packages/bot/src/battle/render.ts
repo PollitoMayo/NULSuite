@@ -8,7 +8,7 @@ import {
 import { buildParticipantLine, isConditionToken } from "./participant.js";
 import { STATUS_COOLDOWN_TOKEN } from "./conditions.js";
 import { labelsOf } from "../db/battles.js";
-import type { Battle, BattleParticipant, StatModifiers } from "../db/schema.js";
+import type { Battle, BattleParticipant, StatModifiers } from "@nul/shared";
 
 /** Strips internal-only tokens (STATUS_COOLDOWN) and the `:N` age/counter suffix
  *  so the participant line shows just human-readable condition bases. */

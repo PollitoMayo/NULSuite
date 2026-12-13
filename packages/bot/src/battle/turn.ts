@@ -10,7 +10,7 @@ import {
   setActiveParticipant,
   setBattleRound,
 } from "../db/battles.js";
-import type { Battle, BattleParticipant } from "../db/schema.js";
+import type { Battle, BattleParticipant } from "@nul/shared";
 
 export type ActiveContext = {
   battle:       Battle;

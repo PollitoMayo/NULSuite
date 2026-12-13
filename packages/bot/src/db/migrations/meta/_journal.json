@@ -15,6 +15,27 @@
       "when": 1797131163455,
       "tag": "0001_tricky_hairball",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797183709959,
+      "tag": "0002_red_martin_li",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797185474929,
+      "tag": "0003_rapid_tomorrow_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797187840271,
+      "tag": "0004_mean_juggernaut",
+      "breakpoints": true
     }
   ]
 }

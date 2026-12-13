@@ -15,7 +15,7 @@ import {
   type Side,
   type StatModifiers,
   type TurnAction,
-} from "./schema.js";
+} from "@nul/shared";
 
 export type BattleStatus = "SETUP" | "ACTIVE" | "ENDED";
 export type { ParticipantStatus };

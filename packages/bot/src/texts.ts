@@ -32,7 +32,7 @@ export const T = {
       battleInactive:           "Batalla inactiva.",
       battleAlreadyStarted:     "La batalla ya comenzó.",
       battleNotRegistered:      "Batalla no registrada en la DB.",
-      battleNotRegisteredHint:  "Batalla no registrada en la DB. Iniciar una nueva con `/nul battle init`.",
+      battleNotRegisteredHint:  "Batalla no registrada en la DB. Iniciar una nueva con `/nul batalla`.",
       noPendingAction:          "No hay acción de turno pendiente. Presionar **Atacar** de nuevo.",
       cannotRebuildAction:      "Error al recomponer la acción. Reintentar.",
       actionNotFound:           "Acción no encontrada.",
@@ -263,10 +263,9 @@ export const T = {
 
   // ----- Slash command metadata (descriptions, labels) -----
   commands: {
-    battle: {
-      groupDescription: "Comandos de batalla",
-      initDescription:  "Inicia una batalla en este canal eligiendo el nombre de cada bando",
-      initChannelOnly:  "Este comando solo puede usarse en un canal de texto o hilo del servidor.",
+    batalla: {
+      description:  "Inicia una batalla en este canal eligiendo el nombre de cada bando",
+      channelOnly:  "Este comando solo puede usarse en un canal de texto o hilo del servidor.",
     },
     battleEnd: {
       name: "Finalizar batalla",

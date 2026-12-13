@@ -1,0 +1,100 @@
+import type { EconomyCommandKind, EconomyOutcome } from "../db/schema.js";
+
+export interface EconomyUserDto {
+  id:        string;
+  guildId:   string;
+  discordId: string;
+  username:  string;
+  money:     number;
+  active:    boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EconomyUserCreateRequest {
+  guildId:   string;
+  discordId: string;
+  username:  string;
+  money?:    number;
+}
+
+export interface EconomyUserUpdateRequest {
+  username?:   string;
+  active?:     boolean;
+  /** Adds (positive) or subtracts (negative) from the user's balance. */
+  moneyDelta?: number;
+}
+
+export interface ItemDto {
+  id:          string;
+  guildId:     string;
+  name:        string;
+  description: string;
+  emoji:       string;
+  price:       number;
+  createdAt:   string;
+  updatedAt:   string;
+}
+
+export interface ItemRequest {
+  guildId:     string;
+  name:        string;
+  description: string;
+  emoji:       string;
+  price:       number;
+}
+
+export interface InventoryEntryDto {
+  id:       string;
+  userId:   string;
+  itemId:   string;
+  quantity: number;
+  item?:    ItemDto;
+}
+
+export interface InventoryMutationRequest {
+  itemId:   string;
+  /** Positive to add, negative to remove. */
+  delta:    number;
+}
+
+export interface EconomyCommandTextDto {
+  id:      string;
+  guildId: string;
+  kind:    EconomyCommandKind;
+  outcome: EconomyOutcome;
+  text:    string;
+}
+
+export interface EconomyCommandTextRequest {
+  guildId: string;
+  outcome: EconomyOutcome;
+  text:    string;
+}
+
+export interface EconomyCommandConfigDto {
+  id:              string;
+  guildId:         string;
+  kind:            EconomyCommandKind;
+  cooldownSeconds: number;
+  minPayout:       number;
+  maxPayout:       number;
+  successRate:     number;
+  minFine:         number;
+  maxFine:         number;
+}
+
+export interface EconomyCommandConfigRequest {
+  cooldownSeconds: number;
+  minPayout:       number;
+  maxPayout:       number;
+  successRate:     number;
+  minFine:         number;
+  maxFine:         number;
+}
+
+export interface EconomyCommandBundleDto {
+  config:        EconomyCommandConfigDto;
+  successTexts:  EconomyCommandTextDto[];
+  failTexts:     EconomyCommandTextDto[];
+}

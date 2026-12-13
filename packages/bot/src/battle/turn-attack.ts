@@ -62,7 +62,7 @@ import {
 } from "../db/battles.js";
 import type {
   Battle, BattleParticipant, FieldEffect, StatModifiers,
-} from "../db/schema.js";
+} from "@nul/shared";
 import type { CharacterLite } from "./types.js";
 
 // -------- Turn effect (runtime-only, not persisted) --------

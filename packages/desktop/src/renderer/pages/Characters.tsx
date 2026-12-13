@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useApi, request } from "../hooks/useApi.js";
+import { useGuildId } from "../hooks/useGuildId.js";
 import CharacterForm, { CharacterValues, UserOption, PokemonEntry, AbilityOption, MoveOption } from "../components/CharacterForm.js";
-import type { CharacterSheetData, EnrichedAbility, EnrichedMove, AppendRowRequest, UpdateRowRequest, SheetData, SuperClassData } from "@nul/shared";
+import type { CharacterSheetData, EnrichedAbility, EnrichedMove, AppendRowRequest, UpdateRowRequest, SuperClassData, EconomyUserDto } from "@nul/shared";
 import {
   PokemonType,
   parseAbilityData, formatTrigger, formatEffect, formatEffectCondition, EFFECT_CATEGORY_STYLE,
@@ -121,8 +122,9 @@ interface Props {
 }
 
 export default function Characters({ userFilter, userLabel, onBack }: Props) {
+  const guildId = useGuildId();
   const { data, loading, error, call } = useApi<CharacterSheetData>();
-  const { data: usersData,      call: callUsers      } = useApi<SheetData>();
+  const { data: usersData,      call: callUsers      } = useApi<EconomyUserDto[]>();
   const { data: pokedexData,    call: callPokedex    } = useApi<PokemonEntry[]>();
   const { data: abilitiesData,  call: callAbilities  } = useApi<AbilityData[]>();
   const { data: movesData,      call: callMoves      } = useApi<MoveData[]>();
@@ -133,16 +135,15 @@ export default function Characters({ userFilter, userLabel, onBack }: Props) {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => { refresh(); }, [userFilter]);
-  useEffect(() => { callUsers("/sheets/USERS"); }, []);
+  useEffect(() => { if (guildId) callUsers(`/economy/users?guildId=${encodeURIComponent(guildId)}`); }, [guildId]);
   useEffect(() => { callPokedex("/pokedex"); }, []);
   useEffect(() => { callAbilities("/abilities"); }, []);
   useEffect(() => { callMoves("/moves"); }, []);
   useEffect(() => { callSuperClasses("/super-classes"); }, []);
 
-  const userOptions: UserOption[] = (usersData?.rows ?? []).map((row) => {
-    const get = (k: string) => { const f = Object.keys(row).find((x) => x.toLowerCase() === k); return String(f ? (row[f] ?? "") : ""); };
-    return { discord: get("discord"), username: get("username") };
-  }).filter((u) => u.discord);
+  const userOptions: UserOption[] = (usersData ?? [])
+    .filter((u) => u.username)
+    .map((u) => ({ discord: u.username, username: u.username }));
 
   const abilityOptions: AbilityOption[] = (abilitiesData ?? [])
     .map((a) => ({ id: a.id, name: a.name }))

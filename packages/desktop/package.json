@@ -20,6 +20,7 @@
     "@sentry/electron": "^7.13.0",
     "electron-log": "^5.4.4",
     "electron-updater": "^6.8.3",
+    "node-emoji": "^2.2.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

@@ -1,0 +1,334 @@
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import {
+  users,
+  items,
+  inventory,
+  economyCommands,
+  economyCommandTexts,
+  economyCooldowns,
+  type EconomyCommandKind,
+  type EconomyOutcome,
+  type Item,
+  type User,
+} from "@nul/shared";
+import { db } from "../db/client.js";
+
+export type RunResult =
+  | { outcome: "SUCCESS" | "FAIL"; amount: number; text: string; newBalance: number }
+  | { outcome: "COOLDOWN"; remainingMs: number };
+
+/** Sensible defaults when a guild hasn't configured the command yet. */
+const DEFAULT_CONFIG: Record<EconomyCommandKind, {
+  cooldownSeconds: number;
+  minPayout:       number;
+  maxPayout:       number;
+  successRate:     number;
+  minFine:         number;
+  maxFine:         number;
+}> = {
+  WORK:  { cooldownSeconds: 3600, minPayout: 50,  maxPayout: 200, successRate: 100, minFine: 0,  maxFine: 0   },
+  CRIME: { cooldownSeconds: 3600, minPayout: 100, maxPayout: 500, successRate: 60,  minFine: 50, maxFine: 300 },
+};
+
+const DEFAULT_TEXTS: Record<EconomyCommandKind, Record<EconomyOutcome, string[]>> = {
+  WORK: {
+    SUCCESS: [
+      "{user} trabajó duro y ganó **{amount}** monedas.",
+      "{user} hizo un buen turno y se llevó **{amount}** monedas.",
+    ],
+    FAIL: ["{user} no logró nada esta vez."],
+  },
+  CRIME: {
+    SUCCESS: [
+      "{user} dio un golpe perfecto y se embolsó **{amount}** monedas.",
+      "{user} escapó con **{amount}** monedas sin dejar rastro.",
+    ],
+    FAIL: [
+      "A {user} lo pillaron y tuvo que pagar **{amount}** monedas de multa.",
+      "{user} metió la pata y perdió **{amount}** monedas.",
+    ],
+  },
+};
+
+function randInt(min: number, max: number): number {
+  const lo = Math.min(min, max);
+  const hi = Math.max(min, max);
+  return Math.floor(Math.random() * (hi - lo + 1)) + lo;
+}
+
+function pick<T>(arr: readonly T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function render(template: string, user: string, amount: number): string {
+  return template.replaceAll("{user}", user).replaceAll("{amount}", String(amount));
+}
+
+export async function getOrCreateUser(
+  guildId: string,
+  discordId: string,
+  username: string,
+): Promise<User> {
+  const [existing] = await db
+    .select()
+    .from(users)
+    .where(and(eq(users.guildId, guildId), eq(users.discordId, discordId)))
+    .limit(1);
+  if (existing) {
+    // Keep the username fresh in case the player changed it in Discord.
+    if (existing.username !== username) {
+      const [row] = await db
+        .update(users)
+        .set({ username, updatedAt: sql`now()` })
+        .where(eq(users.id, existing.id))
+        .returning();
+      return row;
+    }
+    return existing;
+  }
+  const [row] = await db
+    .insert(users)
+    .values({ guildId, discordId, username })
+    .returning();
+  return row;
+}
+
+export async function runEconomyCommand(args: {
+  guildId:   string;
+  discordId: string;
+  username:  string;
+  kind:      EconomyCommandKind;
+}): Promise<RunResult> {
+  const user = await getOrCreateUser(args.guildId, args.discordId, args.username);
+  if (!user.active) {
+    return { outcome: "FAIL", amount: 0, text: "Tu cuenta está desactivada.", newBalance: user.money };
+  }
+
+  const [cfgRow] = await db
+    .select()
+    .from(economyCommands)
+    .where(and(eq(economyCommands.guildId, args.guildId), eq(economyCommands.kind, args.kind)))
+    .limit(1);
+  const cfg = cfgRow ?? { ...DEFAULT_CONFIG[args.kind], guildId: args.guildId, kind: args.kind, id: "" };
+
+  const [cd] = await db
+    .select()
+    .from(economyCooldowns)
+    .where(and(eq(economyCooldowns.userId, user.id), eq(economyCooldowns.kind, args.kind)))
+    .limit(1);
+  if (cd) {
+    const remainingMs = cd.lastUsedAt.getTime() + cfg.cooldownSeconds * 1000 - Date.now();
+    if (remainingMs > 0) return { outcome: "COOLDOWN", remainingMs };
+  }
+
+  const isCrime = args.kind === "CRIME";
+  const succeeded = !isCrime || Math.random() * 100 < cfg.successRate;
+  const outcome: EconomyOutcome = succeeded ? "SUCCESS" : "FAIL";
+  const amount = succeeded
+    ? randInt(cfg.minPayout, cfg.maxPayout)
+    : randInt(cfg.minFine,   cfg.maxFine);
+
+  const customTexts = await db
+    .select()
+    .from(economyCommandTexts)
+    .where(and(
+      eq(economyCommandTexts.guildId, args.guildId),
+      eq(economyCommandTexts.kind,    args.kind),
+      eq(economyCommandTexts.outcome, outcome),
+    ));
+  const template = customTexts.length
+    ? pick(customTexts).text
+    : pick(DEFAULT_TEXTS[args.kind][outcome]);
+
+  const delta = succeeded ? amount : -amount;
+  const nextBalance = Math.max(0, user.money + delta);
+  const [updated] = await db
+    .update(users)
+    .set({ money: nextBalance, updatedAt: sql`now()` })
+    .where(eq(users.id, user.id))
+    .returning();
+
+  if (cd) {
+    await db
+      .update(economyCooldowns)
+      .set({ lastUsedAt: sql`now()` })
+      .where(eq(economyCooldowns.id, cd.id));
+  } else {
+    await db.insert(economyCooldowns).values({ userId: user.id, kind: args.kind });
+  }
+
+  return {
+    outcome,
+    amount,
+    text: render(template, args.username, amount),
+    newBalance: updated.money,
+  };
+}
+
+export async function listGuildItems(guildId: string): Promise<Item[]> {
+  return db.select().from(items).where(eq(items.guildId, guildId)).orderBy(asc(items.name));
+}
+
+export async function getUserInventory(
+  guildId:   string,
+  discordId: string,
+): Promise<Array<Item & { quantity: number }>> {
+  const [user] = await db
+    .select()
+    .from(users)
+    .where(and(eq(users.guildId, guildId), eq(users.discordId, discordId)))
+    .limit(1);
+  if (!user) return [];
+  const rows = await db
+    .select({ item: items, quantity: inventory.quantity })
+    .from(inventory)
+    .innerJoin(items, eq(inventory.itemId, items.id))
+    .where(eq(inventory.userId, user.id))
+    .orderBy(asc(items.name));
+  return rows.map((r) => ({ ...r.item, quantity: r.quantity }));
+}
+
+export type PurchaseResult =
+  | { ok: true;  item: Item; newBalance: number; quantity: number }
+  | { ok: false; reason: "ITEM_NOT_FOUND" | "INSUFFICIENT_FUNDS"; need?: number; have?: number };
+
+export async function buyItem(args: {
+  guildId:   string;
+  discordId: string;
+  username:  string;
+  itemId:    string;
+}): Promise<PurchaseResult> {
+  const [item] = await db
+    .select()
+    .from(items)
+    .where(and(eq(items.id, args.itemId), eq(items.guildId, args.guildId)))
+    .limit(1);
+  if (!item) return { ok: false, reason: "ITEM_NOT_FOUND" };
+
+  const user = await getOrCreateUser(args.guildId, args.discordId, args.username);
+  if (user.money < item.price) {
+    return { ok: false, reason: "INSUFFICIENT_FUNDS", need: item.price, have: user.money };
+  }
+
+  const [updated] = await db
+    .update(users)
+    .set({ money: user.money - item.price, updatedAt: sql`now()` })
+    .where(eq(users.id, user.id))
+    .returning();
+
+  const [existing] = await db
+    .select()
+    .from(inventory)
+    .where(and(eq(inventory.userId, user.id), eq(inventory.itemId, item.id)))
+    .limit(1);
+  let quantity: number;
+  if (existing) {
+    const [row] = await db
+      .update(inventory)
+      .set({ quantity: existing.quantity + 1 })
+      .where(eq(inventory.id, existing.id))
+      .returning();
+    quantity = row.quantity;
+  } else {
+    const [row] = await db
+      .insert(inventory)
+      .values({ userId: user.id, itemId: item.id, quantity: 1 })
+      .returning();
+    quantity = row.quantity;
+  }
+
+  return { ok: true, item, newBalance: updated.money, quantity };
+}
+
+export type UseResult =
+  | { ok: true;  item: Item; remaining: number }
+  | { ok: false; reason: "ITEM_NOT_FOUND" | "NOT_OWNED" };
+
+export async function useItem(args: {
+  guildId:   string;
+  discordId: string;
+  username:  string;
+  itemId:    string;
+}): Promise<UseResult> {
+  const [item] = await db
+    .select()
+    .from(items)
+    .where(and(eq(items.id, args.itemId), eq(items.guildId, args.guildId)))
+    .limit(1);
+  if (!item) return { ok: false, reason: "ITEM_NOT_FOUND" };
+
+  const user = await getOrCreateUser(args.guildId, args.discordId, args.username);
+  const [entry] = await db
+    .select()
+    .from(inventory)
+    .where(and(eq(inventory.userId, user.id), eq(inventory.itemId, item.id)))
+    .limit(1);
+  if (!entry || entry.quantity <= 0) return { ok: false, reason: "NOT_OWNED" };
+
+  const remaining = entry.quantity - 1;
+  if (remaining <= 0) {
+    await db.delete(inventory).where(eq(inventory.id, entry.id));
+  } else {
+    await db.update(inventory).set({ quantity: remaining }).where(eq(inventory.id, entry.id));
+  }
+  return { ok: true, item, remaining };
+}
+
+/** Returns the epoch-ms timestamp at which the user's cooldown for `kind`
+ *  ends, or `null` if the user is not currently on cooldown. */
+export async function getCooldownDueAt(
+  userId: string,
+  kind:    EconomyCommandKind,
+  guildId: string,
+): Promise<number | null> {
+  const [cd] = await db
+    .select()
+    .from(economyCooldowns)
+    .where(and(eq(economyCooldowns.userId, userId), eq(economyCooldowns.kind, kind)))
+    .limit(1);
+  if (!cd) return null;
+
+  const [cfgRow] = await db
+    .select()
+    .from(economyCommands)
+    .where(and(eq(economyCommands.guildId, guildId), eq(economyCommands.kind, kind)))
+    .limit(1);
+  const cooldownSeconds = cfgRow?.cooldownSeconds ?? DEFAULT_CONFIG[kind].cooldownSeconds;
+
+  const dueAt = cd.lastUsedAt.getTime() + cooldownSeconds * 1000;
+  return dueAt > Date.now() ? dueAt : null;
+}
+
+export async function getLeaderboardPage(
+  guildId: string,
+  offset:  number,
+  limit:   number,
+): Promise<{ rows: User[]; total: number }> {
+  const whereClause = and(eq(users.guildId, guildId), eq(users.active, true));
+  const [rows, [countRow]] = await Promise.all([
+    db
+      .select()
+      .from(users)
+      .where(whereClause)
+      .orderBy(desc(users.money), asc(users.username))
+      .limit(limit)
+      .offset(offset),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(users)
+      .where(whereClause),
+  ]);
+  return { rows, total: countRow?.n ?? 0 };
+}
+
+export function formatCooldown(remainingMs: number): string {
+  const totalSec = Math.ceil(remainingMs / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  const parts: string[] = [];
+  if (h) parts.push(`${h}h`);
+  if (m) parts.push(`${m}m`);
+  if (s || !parts.length) parts.push(`${s}s`);
+  return parts.join(" ");
+}

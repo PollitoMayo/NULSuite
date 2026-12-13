@@ -7,25 +7,25 @@ import {
   TextInputBuilder,
   TextInputStyle,
 } from "discord.js";
-import type { Command } from "../../types/Command.js";
-import { isBattleChannel } from "../../battle/embed.js";
+import type { Command } from "../types/Command.js";
+import { isBattleChannel } from "../battle/embed.js";
 import {
   INIT_MODAL_ID,
   INIT_MODAL_LABEL_A,
   INIT_MODAL_LABEL_B,
-} from "../../battle/constants.js";
-import { T } from "../../texts.js";
+} from "../battle/constants.js";
+import { T } from "../texts.js";
 
-export const init: Command = {
+export const command: Command = {
   data: new SlashCommandSubcommandBuilder()
-    .setName("init")
-    .setDescription(T.commands.battle.initDescription),
+    .setName("batalla")
+    .setDescription(T.commands.batalla.description),
 
   async execute(interaction: ChatInputCommandInteraction) {
     const channel = interaction.channel;
     if (!isBattleChannel(channel)) {
       await interaction.reply({
-        content: T.commands.battle.initChannelOnly,
+        content: T.commands.batalla.channelOnly,
         flags: MessageFlags.Ephemeral,
       });
       return;

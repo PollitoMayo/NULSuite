@@ -1,30 +1,21 @@
 import { Events, Interaction, MessageFlags } from "discord.js";
 import { ExtendedClient } from "../types/ExtendedClient.js";
-import {
-  INIT_MODAL_ID,
-  TURN_ATTACK_BUTTON_PREFIX,
-  TURN_ESCAPE_BUTTON_PREFIX,
-  TURN_MOVE_SELECT_PREFIX,
-  TURN_POST_BUTTON_PREFIX,
-  TURN_INFO_BUTTON_PREFIX,
-} from "../battle/constants.js";
-import {
-  INIT_SIDE_BUTTON_PREFIX,
-  INIT_CHAR_SELECT_PREFIX,
-  INIT_START_BUTTON_ID,
-  handleInitSideButton,
-  handleInitCharSelect,
-  handleInitStartButton,
-  handleInitModalSubmit,
-} from "../battle/init-components.js";
-import {
-  handleTurnAttackButton,
-  handleTurnEscapeButton,
-  handleTurnPostButton,
-} from "../battle/turn-components.js";
-import { handleTurnMoveSelect, handleTurnInfoButton } from "../battle/turn-attack.js";
+import { REMIND_BUTTON_PREFIX, handleRemindButton } from "../services/reminders.js";
+import { LEADERBOARD_BUTTON_PREFIX, handleLeaderboardButton } from "../commands/leaderboard.js";
+import { BATTLES_ENABLED } from "../config.js";
 
 const COMMAND_TIMEOUT_MS = 10_000;
+
+type BattleDispatcher = {
+  dispatchBattleInteraction: (interaction: Interaction) => Promise<boolean>;
+};
+
+// Conditional CommonJS require: TS does not resolve the string literal in a
+// plain `require(...)` call, so the battle module can be excluded from the
+// compilation set when BATALLAS_HABILITADAS is off.
+const battleDispatcher: BattleDispatcher | null = BATTLES_ENABLED
+  ? (require("../battle/dispatcher.js") as BattleDispatcher)
+  : null;
 
 function lookupKey(
   group: string | null,
@@ -40,18 +31,13 @@ export const event = {
     if (interaction.isButton()) {
       const id = interaction.customId;
       try {
-        if (id.startsWith(INIT_SIDE_BUTTON_PREFIX)) {
-          await handleInitSideButton(interaction);
-        } else if (id === INIT_START_BUTTON_ID) {
-          await handleInitStartButton(interaction);
-        } else if (id.startsWith(TURN_ATTACK_BUTTON_PREFIX)) {
-          await handleTurnAttackButton(interaction);
-        } else if (id.startsWith(TURN_ESCAPE_BUTTON_PREFIX)) {
-          await handleTurnEscapeButton(interaction);
-        } else if (id.startsWith(TURN_POST_BUTTON_PREFIX)) {
-          await handleTurnPostButton(interaction);
-        } else if (id.startsWith(TURN_INFO_BUTTON_PREFIX)) {
-          await handleTurnInfoButton(interaction);
+        if (battleDispatcher && (await battleDispatcher.dispatchBattleInteraction(interaction))) {
+          return;
+        }
+        if (id.startsWith(REMIND_BUTTON_PREFIX)) {
+          await handleRemindButton(interaction);
+        } else if (id.startsWith(LEADERBOARD_BUTTON_PREFIX)) {
+          await handleLeaderboardButton(interaction);
         }
         // Other button IDs are handled by per-command awaitMessageComponent collectors.
       } catch (error) {
@@ -63,10 +49,8 @@ export const event = {
     if (interaction.isStringSelectMenu()) {
       const id = interaction.customId;
       try {
-        if (id.startsWith(INIT_CHAR_SELECT_PREFIX)) {
-          await handleInitCharSelect(interaction);
-        } else if (id.startsWith(TURN_MOVE_SELECT_PREFIX)) {
-          await handleTurnMoveSelect(interaction);
+        if (battleDispatcher && (await battleDispatcher.dispatchBattleInteraction(interaction))) {
+          return;
         }
       } catch (error) {
         console.error(`[Select] Error dispatching ${id}:`, error);
@@ -77,8 +61,8 @@ export const event = {
     if (interaction.isModalSubmit()) {
       const id = interaction.customId;
       try {
-        if (id === INIT_MODAL_ID) {
-          await handleInitModalSubmit(interaction);
+        if (battleDispatcher && (await battleDispatcher.dispatchBattleInteraction(interaction))) {
+          return;
         }
       } catch (error) {
         console.error(`[Modal] Error dispatching ${id}:`, error);

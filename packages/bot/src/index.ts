@@ -9,6 +9,7 @@ Sentry.init({
 import { loadCommands } from "./handlers/commandHandler.js";
 import { loadEvents } from "./handlers/eventHandler.js";
 import { runMigrations } from "./db/migrate.js";
+import { initReminders } from "./services/reminders.js";
 
 const token = process.env.DISCORD_TOKEN;
 
@@ -22,4 +23,5 @@ const client = new ExtendedClient();
   await loadCommands(client);
   await loadEvents(client);
   await client.login(token);
+  await initReminders(client);
 })();

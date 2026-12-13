@@ -9,6 +9,7 @@ import {
   type CommandModule,
   type ContextMenuCommand,
 } from "../types/Command.js";
+import { BATTLES_ENABLED, BATTLE_COMMAND_FILES } from "../config.js";
 
 export async function loadCommands(client: ExtendedClient): Promise<void> {
   const commandsPath = join(__dirname, "..", "commands");
@@ -16,6 +17,10 @@ export async function loadCommands(client: ExtendedClient): Promise<void> {
   const commandFiles = readdirSync(commandsPath).filter((f) => f.endsWith(ext));
 
   for (const file of commandFiles) {
+    if (!BATTLES_ENABLED && BATTLE_COMMAND_FILES.has(file)) {
+      console.log(`[Commands] Skipping ${file}: BATALLAS_HABILITADAS is off`);
+      continue;
+    }
     const filePath = join(commandsPath, file);
     const mod = await import(filePath);
     const entry = (mod.command ?? mod.commandGroup ?? mod.contextMenuCommand) as CommandModule | undefined;
