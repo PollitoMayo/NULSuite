@@ -6,6 +6,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-nul}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-nul}
+    ports:
+      - "127.0.0.1:5432:5432"
     volumes:
       - nul-db:/var/lib/postgresql/data
     healthcheck:
@@ -17,6 +19,9 @@ services:
   server:
     image: ghcr.io/pollitomayo/nul-server:latest
     restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
     ports:
       - "${SERVER_PORT:-3000}:3000"
     environment:
@@ -28,6 +33,7 @@ services:
       GOOGLE_SERVICE_ACCOUNT_EMAIL: ${GOOGLE_SERVICE_ACCOUNT_EMAIL}
       GOOGLE_PRIVATE_KEY: ${GOOGLE_PRIVATE_KEY}
       SENTRY_DSN: ${SERVER_SENTRY_DSN}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-nul}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-nul}
 
   bot:
     image: ghcr.io/pollitomayo/nul-bot:latest
@@ -43,7 +49,7 @@ services:
       CLIENT_ID: ${CLIENT_ID}
       GUILD_ID: ${GUILD_ID}
       SERVER_URL: http://server:3000
-      DATABASE_URL: postgresql://${POSTGRES_USER:-devadmin}:${POSTGRES_PASSWORD:-NULdev}@db:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-nul}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-nul}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-nul}
       SENTRY_DSN: ${BOT_SENTRY_DSN}
 
 volumes:
