@@ -3,6 +3,17 @@ import type { InitEntry, ParticipantParsed, CharacterLite } from "./types.js";
 import { addEffectsToLine, hasCondition, isConditionToken, keyOf, parseParticipantLine } from "./participant.js";
 import { extractFieldSetters } from "./field.js";
 import { loadAbilities, displayNameOf } from "./data.js";
+import {
+  CONDITION_LABELS,
+  isMainStatus,
+  isVolatileEffect,
+  withInitialAge,
+  statusCooldownRemaining,
+  canApplyVolatile,
+  rollVolatileDuration,
+  volatileTokenWithDuration,
+} from "./conditions.js";
+import { T } from "../texts.js";
 import type { BattleChannel } from "./embed.js";
 
 /** Effect categories whose value stacks as a text token on the participant line. */
@@ -107,22 +118,40 @@ export async function executeAbilityTriggers(
       grouped.get(gKey)!.labels.push(label);
 
       if (shouldApplyToken(ef.category) && ef.value) {
-        const base       = ef.value;
-        const initialTok = base === "BADLY_POISONED" ? "BADLY_POISONED:1" : base;
+        const base = ef.value;
         for (const t of targets) {
           const w = workingByKey.get(keyOf(t.userId, t.name));
           if (!w) continue;
           const already = hasCondition(w.parsed.effects, base) ||
                           w.newEffects.some((n) => isConditionToken(n, base));
-          if (!already) {
-            w.newEffects.push(initialTok);
-            changed = true;
+          if (already) continue;
+          // Combine persisted + just-added effects so stacked ability triggers
+          // in the same pass can't bypass a fresh cooldown or volatile cap.
+          const combined = [...w.parsed.effects, ...w.newEffects];
+          if (isMainStatus(base) && statusCooldownRemaining(combined) > 0) {
+            const label = CONDITION_LABELS[base] ?? base.toLowerCase().replace(/_/g, " ");
+            await channel.send({
+              content: T.battle.attack.statusCooldownBlock(t.name, label, statusCooldownRemaining(combined)),
+            });
+            continue;
           }
+          if (isVolatileEffect(base) && !canApplyVolatile(combined, base)) {
+            const label = CONDITION_LABELS[base] ?? base.toLowerCase().replace(/_/g, " ");
+            await channel.send({
+              content: T.battle.conditions.volatileStackFull(t.name, label),
+            });
+            continue;
+          }
+          const tok = base === "CONFUSED"
+            ? volatileTokenWithDuration("CONFUSED", rollVolatileDuration("CONFUSED"))
+            : withInitialAge(base);
+          w.newEffects.push(tok);
+          changed = true;
         }
       }
     }
 
-    const header = `⚡ Se activa la habilidad **${ability.name}** de **${caster.name}**.`;
+    const header = T.battle.ability.activated(ability.name, caster.name);
     if (grouped.size === 0) {
       await channel.send({ content: header });
       continue;
@@ -134,8 +163,11 @@ export async function executeAbilityTriggers(
         chunks.push(list);
       } else {
         const names = targets.map((t) => `**${t.name}**`).join(", ");
-        const verb  = targets.length === 1 ? "recibe" : "reciben";
-        chunks.push(`${names} ${verb}: ${list}`);
+        chunks.push(
+          targets.length === 1
+            ? T.battle.ability.receivesOne(names, list)
+            : T.battle.ability.receivesMany(names, list),
+        );
       }
     }
     const body = grouped.size === 1

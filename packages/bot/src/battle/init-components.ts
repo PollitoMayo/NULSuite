@@ -39,6 +39,7 @@ import {
   setBattleStatus,
   updateParticipantInitiative,
 } from "../db/battles.js";
+import { T } from "../texts.js";
 
 export const INIT_SIDE_BUTTON_PREFIX = "battle:init:side:";   // battle:init:side:A | B
 export const INIT_CHAR_SELECT_PREFIX = "battle:init:char:";   // battle:init:char:A:<starterMessageId>
@@ -56,7 +57,7 @@ export function buildInitButtons(labelA: string, labelB: string): ActionRowBuild
       .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId(INIT_START_BUTTON_ID)
-      .setLabel("Comenzar")
+      .setLabel(T.battle.setup.startButtonLabel)
       .setStyle(ButtonStyle.Success),
   );
 }
@@ -70,7 +71,7 @@ export async function handleInitModalSubmit(interaction: ModalSubmitInteraction)
   const channel = interaction.channel;
   if (!isBattleChannel(channel)) {
     await interaction.reply({
-      content: "Canal inválido para iniciar batalla.",
+      content: T.battle.errors.invalidChannelForStart,
       flags: MessageFlags.Ephemeral,
     });
     return;
@@ -82,7 +83,7 @@ export async function handleInitModalSubmit(interaction: ModalSubmitInteraction)
   const labelB = sanitizeLabel(rawB) || DEFAULT_SIDE_B_LABEL;
 
   const message = await channel.send({
-    content: `⚔️ **Batalla iniciada.** ¿Quién se une? **${labelA}** vs **${labelB}**`,
+    content: T.battle.setup.battleStarted(labelA, labelB),
     embeds:  [buildEmptyBattleEmbed(labelA, labelB)],
     components: [buildInitButtons(labelA, labelB)],
   });
@@ -98,7 +99,7 @@ export async function handleInitModalSubmit(interaction: ModalSubmitInteraction)
   });
 
   await interaction.reply({
-    content: `Post de batalla creado — **${labelA}** vs **${labelB}**.`,
+    content: T.battle.setup.postCreated(labelA, labelB),
     flags:   MessageFlags.Ephemeral,
   });
 }
@@ -106,7 +107,7 @@ export async function handleInitModalSubmit(interaction: ModalSubmitInteraction)
 export async function handleInitSideButton(interaction: ButtonInteraction): Promise<void> {
   const side = interaction.customId.slice(INIT_SIDE_BUTTON_PREFIX.length) as Side;
   if (side !== SIDE_A && side !== SIDE_B) {
-    await interaction.reply({ content: "Botón inválido.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.battle.errors.invalidButton, flags: MessageFlags.Ephemeral });
     return;
   }
 
@@ -121,7 +122,7 @@ export async function handleInitSideButton(interaction: ButtonInteraction): Prom
 
   const chars = await loadCharacters();
   if (chars.length === 0) {
-    await interaction.editReply({ content: "No hay personajes disponibles." });
+    await interaction.editReply({ content: T.battle.errors.noCharactersAvailable });
     return;
   }
 
@@ -134,12 +135,12 @@ export async function handleInitSideButton(interaction: ButtonInteraction): Prom
   const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId(customId)
-      .setPlaceholder(`Elige tu personaje para ${sideLabel}`.slice(0, 150))
+      .setPlaceholder(T.battle.setup.characterPickerPlaceholder(sideLabel).slice(0, 150))
       .addOptions(options),
   );
 
   await interaction.editReply({
-    content:    `Elige con qué personaje te unes a **${sideLabel}**:`,
+    content:    T.battle.setup.chooseCharacter(sideLabel),
     components: [row],
   });
 }
@@ -149,7 +150,7 @@ export async function handleInitCharSelect(interaction: StringSelectMenuInteract
   const [sideStr, starterMessageId] = rest.split(":");
   const side = sideStr as Side;
   if ((side !== SIDE_A && side !== SIDE_B) || !starterMessageId) {
-    await interaction.update({ content: "Selección inválida.", components: [] });
+    await interaction.update({ content: T.battle.errors.invalidSelection, components: [] });
     return;
   }
 
@@ -161,25 +162,25 @@ export async function handleInitCharSelect(interaction: StringSelectMenuInteract
   const chars = await loadCharacters();
   const character = chars.find((c) => c.id === characterId);
   if (!character) {
-    await interaction.editReply({ content: "Personaje no encontrado.", components: [] });
+    await interaction.editReply({ content: T.battle.errors.characterNotFound, components: [] });
     return;
   }
 
   const channel = interaction.channel;
   if (!channel || !("messages" in channel)) {
-    await interaction.editReply({ content: "Canal inválido.", components: [] });
+    await interaction.editReply({ content: T.battle.errors.invalidChannel, components: [] });
     return;
   }
   const starter = await channel.messages.fetch(starterMessageId).catch(() => null);
   if (!starter) {
-    await interaction.editReply({ content: "No se pudo encontrar el mensaje de batalla.", components: [] });
+    await interaction.editReply({ content: T.battle.errors.battleMessageNotFound, components: [] });
     return;
   }
 
   const battle = await getBattleByMessage(channel.id, starterMessageId);
   if (!battle) {
     await interaction.editReply({
-      content: "Esta batalla no está registrada en la DB. Crea una nueva con `/nul battle init`.",
+      content: T.battle.errors.battleNotRegisteredHint,
       components: [],
     });
     return;
@@ -195,11 +196,11 @@ export async function handleInitCharSelect(interaction: StringSelectMenuInteract
   if (existing) {
     if (existing.side === side) {
       await removeParticipant(existing.id);
-      ackContent = `Sacaste a **${label}** de **${sideLabel}**.`;
+      ackContent = T.battle.setup.leftSide(label, sideLabel);
     } else {
       await moveParticipantSide(existing.id, side);
       const oldLabel = existing.side === SIDE_A ? labels.a : labels.b;
-      ackContent = `Moviste a **${label}** de **${oldLabel}** a **${sideLabel}**.`;
+      ackContent = T.battle.setup.movedSide(label, oldLabel, sideLabel);
     }
   } else {
     const maxHp = await getMaxHp(character.archetype);
@@ -212,7 +213,7 @@ export async function handleInitCharSelect(interaction: StringSelectMenuInteract
       hp:          maxHp,
       maxHp,
     });
-    ackContent = `Te uniste a **${sideLabel}** con **${label}** (${maxHp}/${maxHp} HP).`;
+    ackContent = T.battle.setup.joined(label, sideLabel, maxHp);
   }
 
   const participants = await listParticipants(battle.id);
@@ -224,17 +225,17 @@ export async function handleInitCharSelect(interaction: StringSelectMenuInteract
 export async function handleInitStartButton(interaction: ButtonInteraction): Promise<void> {
   const channel = interaction.channel;
   if (!isBattleChannel(channel)) {
-    await interaction.reply({ content: "Canal inválido.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.battle.errors.invalidChannel, flags: MessageFlags.Ephemeral });
     return;
   }
   const starter = interaction.message;
   const battle  = await getBattleByMessage(channel.id, starter.id);
   if (!battle) {
-    await interaction.reply({ content: "Esta batalla no está registrada en la DB.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.battle.errors.battleNotRegistered, flags: MessageFlags.Ephemeral });
     return;
   }
   if (battle.status !== "SETUP") {
-    await interaction.reply({ content: "La batalla ya comenzó.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.battle.errors.battleAlreadyStarted, flags: MessageFlags.Ephemeral });
     return;
   }
 
@@ -242,7 +243,7 @@ export async function handleInitStartButton(interaction: ButtonInteraction): Pro
   const alive = participants.filter((p) => p.status === "ACTIVE");
   if (alive.length < 2) {
     await interaction.reply({
-      content: "Se necesitan al menos 2 participantes para comenzar.",
+      content: T.battle.errors.needTwoParticipants,
       flags: MessageFlags.Ephemeral,
     });
     return;
@@ -293,7 +294,7 @@ export async function handleInitStartButton(interaction: ButtonInteraction): Pro
   const labels = labelsOf(freshBattle);
 
   await starter.edit({
-    content:    `⚔️ **Batalla en curso** — **${labels.a}** vs **${labels.b}**`,
+    content:    T.battle.setup.battleInProgress(labels.a, labels.b),
     embeds:     [renderBattleEmbed(freshBattle, freshParticipants)],
     components: [],
   });
@@ -303,12 +304,12 @@ export async function handleInitStartButton(interaction: ButtonInteraction): Pro
     .sort((a, b) => (b.initiative ?? 0) - (a.initiative ?? 0))
     .map((p, i) => `${i + 1}. **${p.displayName}** — ${p.initiative}`)
     .join("\n");
-  await channel.send({ content: `🎲 **Iniciativas listas:**\n${orderedList}` });
+  await channel.send({ content: T.battle.setup.initiativesReady(orderedList) });
 
   const activeDb = freshParticipants.find((p) => p.id === freshBattle.currentParticipantId);
   if (activeDb) {
     await channel.send({
-      content:    `▶️ **Ronda 1** — turno de <@${activeDb.userId}> **${activeDb.displayName}** ${ACTIVE_MARKER}`,
+      content:    T.battle.flow.initialTurnHeader(activeDb.userId, activeDb.displayName, ACTIVE_MARKER),
       components: [buildTurnActionRow(freshBattle.id)],
     });
   }

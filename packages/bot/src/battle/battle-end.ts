@@ -8,6 +8,7 @@ import {
   setActiveParticipant,
   setBattleStatus,
 } from "../db/battles.js";
+import { T } from "../texts.js";
 import type { Battle, BattleParticipant } from "../db/schema.js";
 
 /**
@@ -43,10 +44,10 @@ export async function maybeEndBattle(
 
   const labels = labelsOf(battle);
   const banner =
-    activeA.length > 0 && activeB.length === 0 ? `🏆 **${labels.a}** gana la batalla.` :
-    activeB.length > 0 && activeA.length === 0 ? `🏆 **${labels.b}** gana la batalla.` :
-                                                 `🤝 Empate — ningún lado queda en pie.`;
-  await channel.send({ content: `${banner}\n_La batalla ha terminado._` });
+    activeA.length > 0 && activeB.length === 0 ? T.battle.end.winner(labels.a) :
+    activeB.length > 0 && activeA.length === 0 ? T.battle.end.winner(labels.b) :
+                                                 T.battle.end.draw;
+  await channel.send({ content: `${banner}\n${T.battle.end.finishedTag}` });
   return true;
 }
 

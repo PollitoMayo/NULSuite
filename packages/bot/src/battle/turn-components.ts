@@ -9,24 +9,25 @@ import {
   listParticipants,
   setParticipantStatus,
 } from "../db/battles.js";
+import { T } from "../texts.js";
 
 export { handleTurnAttackButton, handleTurnPostButton } from "./turn-attack.js";
 
 export async function handleTurnEscapeButton(interaction: ButtonInteraction): Promise<void> {
   const channel = interaction.channel;
   if (!isBattleChannel(channel)) {
-    await interaction.reply({ content: "Canal inválido.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.battle.errors.invalidChannel, flags: MessageFlags.Ephemeral });
     return;
   }
   const battleId = interaction.customId.slice(TURN_ESCAPE_BUTTON_PREFIX.length);
   const ctx = await activeContext(battleId);
   if (!ctx) {
-    await interaction.reply({ content: "Esta batalla ya no está activa.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.battle.errors.battleInactive, flags: MessageFlags.Ephemeral });
     return;
   }
   if (ctx.active.userId !== interaction.user.id) {
     await interaction.reply({
-      content: `No es tu turno — es turno de **${ctx.active.displayName}**.`,
+      content: T.battle.errors.notYourTurnNamed(ctx.active.displayName),
       flags:   MessageFlags.Ephemeral,
     });
     return;
@@ -46,7 +47,7 @@ export async function handleTurnEscapeButton(interaction: ButtonInteraction): Pr
   }
 
   await channel.send({
-    content: `🏃 <@${ctx.active.userId}> **${ctx.active.displayName}** escapa del campo de batalla.`,
+    content: T.battle.flow.escaped(ctx.active.userId, ctx.active.displayName),
   });
 
   const latest = await getBattleById(ctx.battle.id);

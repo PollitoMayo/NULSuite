@@ -59,6 +59,15 @@ export interface ConditionCheckResult {
   ccRolls:         Record<string, number[]>;
 }
 
+export interface EndOfTurnCheckResult {
+  messages:       string[];
+  hpDelta:        number;
+  hpDamages:      number[];
+  counterUpdates: { base: string; newN: number }[];
+  toRemove:       string[];
+  eotRolls:       Record<string, number[]>;
+}
+
 export interface TurnContext {
   character?: CharacterLite;
   weather?:   FieldEntry | null;

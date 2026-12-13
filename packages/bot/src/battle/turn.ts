@@ -2,6 +2,7 @@ import { ACTIVE_MARKER } from "./constants.js";
 import { type BattleChannel } from "./embed.js";
 import { renderBattleEmbed } from "./render.js";
 import { buildTurnActionRow } from "./turn-buttons.js";
+import { T } from "../texts.js";
 import {
   createBattleRound,
   getBattleById,
@@ -85,7 +86,7 @@ export async function advanceTurn(
   }
 
   const header = wrapped
-    ? `▶️ **Ronda ${roundForHeader}** — turno de <@${next.userId}> **${next.displayName}** ${ACTIVE_MARKER}`
-    : `▶️ Turno de <@${next.userId}> **${next.displayName}** ${ACTIVE_MARKER}`;
+    ? T.battle.flow.turnHeaderWithRound(roundForHeader, next.userId, next.displayName, ACTIVE_MARKER)
+    : T.battle.flow.turnHeader(next.userId, next.displayName, ACTIVE_MARKER);
   await channel.send({ content: header, components: [buildTurnActionRow(battle.id)] });
 }

@@ -15,6 +15,7 @@ import {
   HIT_THRESHOLD, MIN_DAMAGE, STAB_BONUS, CRIT_MULTIPLIER,
   STAT_MODIFIER_MIN, STAT_MODIFIER_MAX,
   TURN_ATTACK_BUTTON_PREFIX, TURN_MOVE_SELECT_PREFIX, TURN_POST_BUTTON_PREFIX,
+  TURN_INFO_BUTTON_PREFIX,
 } from "./constants.js";
 import { rollDice } from "./dice.js";
 import { typeEffectiveness } from "./type-chart.js";
@@ -28,12 +29,20 @@ import {
 } from "./stats.js";
 import {
   runConditionChecks,
+  runEndOfTurnChecks,
   CONDITION_LABELS,
   CONDITION_SHORT_CODES,
+  isMainStatus,
+  isVolatileEffect,
+  withInitialAge,
+  statusCooldownRemaining,
+  canApplyVolatile,
+  volatileTokenWithDuration,
 } from "./conditions.js";
+import { T } from "../texts.js";
 import { shouldApplyToken } from "./ability-triggers.js";
 import { activeContext, advanceTurn } from "./turn.js";
-import { isBattleChannel } from "./embed.js";
+import { isBattleChannel, type BattleChannel } from "./embed.js";
 import { renderBattleEmbed } from "./render.js";
 import { maybeEndBattle } from "./battle-end.js";
 import {
@@ -85,7 +94,11 @@ type AttackInputs = {
 
 type AttackOutcome = {
   ephemeralContent: string;
+  /** Full per-event breakdown (CC, attack narrative, EOT). Shown via the
+   *  Información button; no longer the default channel view. */
   publicMessages:   string[];
+  /** Concise channel-facing lines — one per notable turn event. */
+  summaryMessages:  string[];
   effects:          TurnEffect[];
 };
 
@@ -119,8 +132,17 @@ function postButtonRow(turnActionId: string): ActionRowBuilder<ButtonBuilder> {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(`${TURN_POST_BUTTON_PREFIX}${turnActionId}`)
-      .setLabel("Postear")
+      .setLabel(T.battle.attack.postButtonLabel)
       .setStyle(ButtonStyle.Success),
+  );
+}
+
+function infoButtonRow(turnActionId: string): ActionRowBuilder<ButtonBuilder> {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setCustomId(`${TURN_INFO_BUTTON_PREFIX}${turnActionId}`)
+      .setLabel(T.battle.attack.infoButtonLabel)
+      .setStyle(ButtonStyle.Secondary),
   );
 }
 
@@ -169,6 +191,32 @@ function computeAttackOutcome(
     },
     dice?.ccRolls,
   );
+
+  // ---- End-of-turn checks. Only TOX damage today. Uses `cc.toRemove` so a
+  //      successful start-of-turn save skips the end-of-turn damage. Shares the
+  //      same prerolled map as cc (keys don't collide).
+  const eot = runEndOfTurnChecks(casterParsed, cc.toRemove, dice?.ccRolls);
+
+  // Local registry for rolls made during move-effect application (e.g. CONFUSED
+  // 1d6 duration). Merged into usedDice.ccRolls so replay is deterministic.
+  const applyRolls: Record<string, number[]> = {};
+  const applyRoll = (key: string, faces: number): number => {
+    const idx      = applyRolls[key]?.length ?? 0;
+    const existing = dice?.ccRolls?.[key];
+    const value    = existing && idx < existing.length ? existing[idx] : rollDice(faces).total;
+    (applyRolls[key] ??= []).push(value);
+    return value;
+  };
+  /** Produces the token to persist for a condition application, resolving any
+   *  randomised duration (CONFUSED) via the prerolled replay path. */
+  const applyToken = (base: string, scope: "TARGET" | "SELF"): string => {
+    if (base === "CONFUSED") {
+      // 1d6 initial duration; key includes scope so target & self apply are disjoint.
+      const dur = applyRoll(`APPLY_CONFUSED_DUR_${scope}`, 6);
+      return volatileTokenWithDuration("CONFUSED", dur);
+    }
+    return withInitialAge(base);
+  };
 
   // ---- Target resolution + hit + damage ----
   let hitRoll:    number | null = null;
@@ -250,15 +298,22 @@ function computeAttackOutcome(
   const effects:        TurnEffect[] = [];
   const publicMessages: string[]     = [];
 
-  // Caster CC side-effects
+  // Caster CC side-effects. cc.toRemove removes just-cured statuses; eot.toRemove
+  // removes STATUS_COOLDOWN when it hits 0. Counter updates from eot (age bumps,
+  // cooldown decrement) land AFTER cc's counter updates, so the final cooldown
+  // value reflects both the set-at-cure and the per-turn decrement.
   const casterConditionsAfterCC = applyConditionDiff(
-    caster.conditions, cc.toRemove, cc.toAdd, cc.counterUpdates,
+    caster.conditions,
+    [...cc.toRemove, ...eot.toRemove],
+    cc.toAdd,
+    [...cc.counterUpdates, ...eot.counterUpdates],
   );
   if (!sameArray(casterConditionsAfterCC, caster.conditions)) {
     effects.push({ kind: "setConditions", participantId: caster.id, conditions: casterConditionsAfterCC });
   }
-  if (cc.hpDelta !== 0) {
-    const hpAfter = Math.max(0, Math.min(caster.maxHp, caster.hp + cc.hpDelta));
+  const casterHpDelta = cc.hpDelta + eot.hpDelta;
+  if (casterHpDelta !== 0) {
+    const hpAfter = Math.max(0, Math.min(caster.maxHp, caster.hp + casterHpDelta));
     effects.push({ kind: "setHp", participantId: caster.id, hp: hpAfter });
   }
 
@@ -266,6 +321,18 @@ function computeAttackOutcome(
   let casterConditionsAfter = casterConditionsAfterCC;
   const casterStatsAfter: StatModifiers = { ...caster.statModifiers };
   const secondaryEffectLines: string[] = [];
+
+  // Structured bookkeeping for the short summary. Populated inline as move
+  // effects are applied so the summary doesn't need to re-parse the detail text.
+  type NamedLabel = { name: string; label: string };
+  const summaryConditionsApplied: NamedLabel[] = [];
+  const summaryStatsChanged:      NamedLabel[] = [];
+  const summaryCooldownBlocks:    NamedLabel[] = [];
+  const summaryVolatileBlocks:    NamedLabel[] = [];
+  const labelOf = (value: string): string => {
+    const base = value.split(":")[0];
+    return CONDITION_LABELS[base] ?? base.toLowerCase().replace(/_/g, " ");
+  };
 
   if (cc.canAct && hitLog?.hit && target && move) {
     if (damageLog && !damageLog.immune) {
@@ -281,10 +348,23 @@ function computeAttackOutcome(
       if (!shouldApplyToken(ef.category) || !ef.value) continue;
       if (isStatToken(ef.value)) {
         applyStatTokenInPlace(targetStats, ef.value);
-        secondaryEffectLines.push(`**${target.displayName}** ha recibido ${statTokenLabel(ef.value)}.`);
+        secondaryEffectLines.push(T.battle.attack.statReceived(target.displayName, statTokenLabel(ef.value)));
+        summaryStatsChanged.push({ name: target.displayName, label: statTokenLabel(ef.value) });
+      } else if (isMainStatus(ef.value) && statusCooldownRemaining(targetConditions) > 0) {
+        secondaryEffectLines.push(statusCooldownBlockLine(target.displayName, ef.value, targetConditions));
+        summaryCooldownBlocks.push({ name: target.displayName, label: labelOf(ef.value) });
+      } else if (isVolatileEffect(ef.value) && !canApplyVolatile(targetConditions, ef.value)) {
+        // Only announce the stack-full block when the condition isn't already
+        // present (duplicate applications stay silent, same as before).
+        if (!targetConditions.some((c) => isConditionToken(c, ef.value))) {
+          secondaryEffectLines.push(volatileStackFullLine(target.displayName, ef.value));
+          summaryVolatileBlocks.push({ name: target.displayName, label: labelOf(ef.value) });
+        }
       } else if (!targetConditions.some((c) => isConditionToken(c, ef.value))) {
-        targetConditions.push(ef.value === "BADLY_POISONED" ? "BADLY_POISONED:1" : ef.value);
-        secondaryEffectLines.push(conditionLine(target.displayName, ef.value));
+        const tok = applyToken(ef.value, "TARGET");
+        targetConditions.push(tok);
+        secondaryEffectLines.push(conditionLine(target.displayName, tok));
+        summaryConditionsApplied.push({ name: target.displayName, label: labelOf(ef.value) });
       }
     }
     if (!sameArray(targetConditions, target.conditions)) {
@@ -299,13 +379,21 @@ function computeAttackOutcome(
       if (!shouldApplyToken(ef.category) || !ef.value) continue;
       if (isStatToken(ef.value)) {
         applyStatTokenInPlace(casterStatsAfter, ef.value);
-        secondaryEffectLines.push(`**${caster.displayName}** ha recibido ${statTokenLabel(ef.value)}.`);
+        secondaryEffectLines.push(T.battle.attack.statReceived(caster.displayName, statTokenLabel(ef.value)));
+        summaryStatsChanged.push({ name: caster.displayName, label: statTokenLabel(ef.value) });
+      } else if (isMainStatus(ef.value) && statusCooldownRemaining(casterConditionsAfter) > 0) {
+        secondaryEffectLines.push(statusCooldownBlockLine(caster.displayName, ef.value, casterConditionsAfter));
+        summaryCooldownBlocks.push({ name: caster.displayName, label: labelOf(ef.value) });
+      } else if (isVolatileEffect(ef.value) && !canApplyVolatile(casterConditionsAfter, ef.value)) {
+        if (!hasCondition(casterConditionsAfter, ef.value)) {
+          secondaryEffectLines.push(volatileStackFullLine(caster.displayName, ef.value));
+          summaryVolatileBlocks.push({ name: caster.displayName, label: labelOf(ef.value) });
+        }
       } else if (!hasCondition(casterConditionsAfter, ef.value)) {
-        casterConditionsAfter = [
-          ...casterConditionsAfter,
-          ef.value === "BADLY_POISONED" ? "BADLY_POISONED:1" : ef.value,
-        ];
-        secondaryEffectLines.push(conditionLine(caster.displayName, ef.value));
+        const tok = applyToken(ef.value, "SELF");
+        casterConditionsAfter = [...casterConditionsAfter, tok];
+        secondaryEffectLines.push(conditionLine(caster.displayName, tok));
+        summaryConditionsApplied.push({ name: caster.displayName, label: labelOf(ef.value) });
       }
     }
     if (!sameArray(casterConditionsAfter, casterConditionsAfterCC)) {
@@ -317,6 +405,8 @@ function computeAttackOutcome(
   }
 
   // Weather / terrain setters (only when a move actually fired).
+  let summaryWeatherChangeLabel: string | null = null;
+  let summaryTerrainChangeLabel: string | null = null;
   if (cc.canAct && move) {
     const newEffect: FieldEffect = { ...battle.activeEffect };
     let fieldChanged = false;
@@ -329,19 +419,25 @@ function computeAttackOutcome(
     if (fieldChanged) {
       effects.push({ kind: "setActiveEffect", effect: newEffect });
       if (newEffect.weather && newEffect.weather !== battle.activeEffect.weather) {
-        publicMessages.push(`🌪️ El clima cambia a **${EFFECT_VALUE_LABELS[newEffect.weather] ?? newEffect.weather}**.`);
+        const label = EFFECT_VALUE_LABELS[newEffect.weather] ?? newEffect.weather;
+        publicMessages.push(T.battle.field.weatherChange(label));
+        summaryWeatherChangeLabel = label;
       }
       if (newEffect.terrain && newEffect.terrain !== battle.activeEffect.terrain) {
-        publicMessages.push(`🌿 El terreno cambia a **${EFFECT_VALUE_LABELS[newEffect.terrain] ?? newEffect.terrain}**.`);
+        const label = EFFECT_VALUE_LABELS[newEffect.terrain] ?? newEffect.terrain;
+        publicMessages.push(T.battle.field.terrainChange(label));
+        summaryTerrainChangeLabel = label;
       }
     }
   }
 
-  // Narrative — stat line shows the HP AFTER the pending cc damage (not yet
-  // persisted) so the player sees the effective HP immediately.
+  // Narrative — stat line shows the HP AFTER the pending cc + eot damage (not
+  // yet persisted) so the player sees the effective end-of-turn HP immediately.
   const narrativeBlock = buildAttackNarrative({
     casterName:     caster.displayName,
-    casterStatLine: buildCasterStatLine(caster, casterArch, cc.hpDelta, cc.hpDamages),
+    casterStatLine: buildCasterStatLine(
+      caster, casterArch, casterHpDelta, [...cc.hpDamages, ...eot.hpDamages],
+    ),
     moveName:       move?.name ?? "",
     moveCategoryLabel: MOVE_CATEGORY_LABELS[(move?.category ?? "").toUpperCase()] ?? "efecto",
     target,
@@ -352,18 +448,82 @@ function computeAttackOutcome(
     hasMove:         !!move,
     secondaryEffectLines,
   });
-  const ccBlock = cc.messages.join("\n");
+  const ccBlock  = cc.messages.join("\n");
+  const eotBlock = eot.messages.join("\n");
   publicMessages.unshift(ccBlock ? `${ccBlock}\n${narrativeBlock}` : narrativeBlock);
+  if (eotBlock) publicMessages.push(eotBlock);
+
+  // -------- Build the short public-channel summary --------
+  const summaryMessages: string[] = [];
+
+  // Cures from start-of-turn.
+  for (const removed of cc.toRemove) {
+    if (isMainStatus(removed)) {
+      summaryMessages.push(T.battle.summary.cured(caster.displayName, labelOf(removed)));
+    }
+  }
+
+  // Caster is blocked (frozen/paralysed/sleep-fail/confusion-self-hit/etc.).
+  if (!cc.canAct) {
+    const reason = cc.blockingReason ?? "estado";
+    if (reason === "confuso" && cc.hpDamages.length > 0) {
+      // The confusion self-hit damage is the last entry pushed by cc in that path.
+      const selfHit = cc.hpDamages[cc.hpDamages.length - 1];
+      summaryMessages.push(T.battle.summary.selfHit(caster.displayName, selfHit));
+    } else {
+      summaryMessages.push(T.battle.summary.cannotAct(caster.displayName, reason));
+    }
+  }
+
+  // Attack outcome — only when the caster actually acted this turn.
+  if (cc.canAct && move) {
+    if (!target) {
+      summaryMessages.push(T.battle.summary.noTarget(caster.displayName, move.name));
+    } else if (damageLog?.immune && !hitLog) {
+      summaryMessages.push(T.battle.summary.typeImmune(caster.displayName, target.displayName, move.name));
+    } else if (hitLog && !hitLog.hit) {
+      summaryMessages.push(T.battle.summary.miss(caster.displayName, target.displayName, move.name));
+    } else if (hitLog?.hit && damageLog) {
+      if (damageLog.immune) {
+        summaryMessages.push(T.battle.summary.noDamageMove(caster.displayName, target.displayName, move.name));
+      } else if (hitLog.crit) {
+        summaryMessages.push(T.battle.summary.crit(caster.displayName, damageLog.final, target.displayName, move.name));
+      } else {
+        summaryMessages.push(T.battle.summary.hit(caster.displayName, damageLog.final, target.displayName, move.name));
+      }
+      if (target.hp - damageLog.final <= 0) {
+        summaryMessages.push(T.battle.summary.targetDefeated(target.displayName));
+      }
+    } else if (hitLog?.hit && !damageLog) {
+      summaryMessages.push(T.battle.summary.noDamageMove(caster.displayName, target.displayName, move.name));
+    }
+  }
+
+  for (const c of summaryConditionsApplied) summaryMessages.push(T.battle.summary.conditionNow(c.name, c.label));
+  for (const s of summaryStatsChanged)      summaryMessages.push(T.battle.summary.statChange(s.name, s.label));
+  for (const c of summaryCooldownBlocks)    summaryMessages.push(T.battle.summary.cooldownImmune(c.name, c.label));
+  for (const v of summaryVolatileBlocks)    summaryMessages.push(T.battle.summary.volatileFull(v.name, v.label));
+
+  if (summaryWeatherChangeLabel) summaryMessages.push(T.battle.summary.weatherChange(summaryWeatherChangeLabel));
+  if (summaryTerrainChangeLabel) summaryMessages.push(T.battle.summary.terrainChange(summaryTerrainChangeLabel));
+
+  // End-of-turn damage (currently only TOX; one entry per damage source).
+  for (const dmg of eot.hpDamages) {
+    summaryMessages.push(T.battle.summary.hpLost(caster.displayName, dmg, labelOf("BADLY_POISONED")));
+  }
+  if (eot.toRemove.includes("CONFUSED")) {
+    summaryMessages.push(T.battle.summary.confusedEnds(caster.displayName));
+  }
 
   const ephemeralContent = [
     ...publicMessages,
     "",
-    "_Escribe tu RP en el canal. Cuando termines, pulsa **Postear** para aplicar el ataque y pasar el turno._",
+    T.battle.attack.rpHint,
   ].join("\n");
 
   return {
-    outcome:  { ephemeralContent, publicMessages, effects },
-    usedDice: { hitRoll, damageRoll, ccRolls: cc.ccRolls },
+    outcome:  { ephemeralContent, publicMessages, summaryMessages, effects },
+    usedDice: { hitRoll, damageRoll, ccRolls: { ...cc.ccRolls, ...eot.eotRolls, ...applyRolls } },
     canAct:   cc.canAct,
   };
 }
@@ -373,18 +533,18 @@ function computeAttackOutcome(
 export async function handleTurnAttackButton(interaction: ButtonInteraction): Promise<void> {
   const channel = interaction.channel;
   if (!isBattleChannel(channel)) {
-    await interaction.reply({ content: "Canal inválido.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.battle.errors.invalidChannel, flags: MessageFlags.Ephemeral });
     return;
   }
   const battleId = interaction.customId.slice(TURN_ATTACK_BUTTON_PREFIX.length);
   const ctx = await activeContext(battleId);
   if (!ctx) {
-    await interaction.reply({ content: "Esta batalla ya no está activa.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.battle.errors.battleInactive, flags: MessageFlags.Ephemeral });
     return;
   }
   if (ctx.active.userId !== interaction.user.id) {
     await interaction.reply({
-      content: `No es tu turno — es turno de **${ctx.active.displayName}**.`,
+      content: T.battle.errors.notYourTurnNamed(ctx.active.displayName),
       flags:   MessageFlags.Ephemeral,
     });
     return;
@@ -398,7 +558,7 @@ export async function handleTurnAttackButton(interaction: ButtonInteraction): Pr
   const caster     = chars.find((c) => c.id === ctx.active.characterId);
   const casterArch = caster ? archetypes.get(caster.archetype.toLowerCase()) : undefined;
   if (!caster) {
-    await interaction.editReply({ content: `No pude cargar los datos de **${ctx.active.displayName}**.` });
+    await interaction.editReply({ content: T.battle.errors.cannotLoadParticipant(ctx.active.displayName) });
     return;
   }
 
@@ -461,7 +621,7 @@ async function showMovePicker(
 ): Promise<void> {
   const moveIds = caster.moveset.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
   if (moveIds.length === 0) {
-    await interaction.editReply({ content: `**${caster.superName}** no tiene movimientos asignados.` });
+    await interaction.editReply({ content: T.battle.errors.noMovesAssigned(caster.superName) });
     return;
   }
 
@@ -472,19 +632,19 @@ async function showMovePicker(
     .map((m) => ({ label: m.name.slice(0, 100), value: m.id }));
 
   if (options.length === 0) {
-    await interaction.editReply({ content: `**${caster.superName}** no tiene movimientos válidos en la hoja.` });
+    await interaction.editReply({ content: T.battle.errors.noValidMovesInSheet(caster.superName) });
     return;
   }
 
   const row = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId(`${TURN_MOVE_SELECT_PREFIX}${battleId}`)
-      .setPlaceholder("Elige tu movimiento")
+      .setPlaceholder(T.battle.attack.movePickerPlaceholder)
       .addOptions(options),
   );
 
   await interaction.editReply({
-    content:    `Elige el movimiento de **${caster.superName}**:`,
+    content:    T.battle.attack.movePickerPrompt(caster.superName),
     components: [row],
   });
 }
@@ -494,26 +654,26 @@ async function showMovePicker(
 export async function handleTurnMoveSelect(interaction: StringSelectMenuInteraction): Promise<void> {
   const channel = interaction.channel;
   if (!isBattleChannel(channel)) {
-    await interaction.update({ content: "Canal inválido.", components: [] });
+    await interaction.update({ content: T.battle.errors.invalidChannel, components: [] });
     return;
   }
   const battleId = interaction.customId.slice(TURN_MOVE_SELECT_PREFIX.length);
   const ctx = await activeContext(battleId);
   if (!ctx) {
-    await interaction.update({ content: "Esta batalla ya no está activa.", components: [] });
+    await interaction.update({ content: T.battle.errors.battleInactive, components: [] });
     return;
   }
   if (ctx.active.userId !== interaction.user.id) {
-    await interaction.update({ content: "Ya no es tu turno.", components: [] });
+    await interaction.update({ content: T.battle.errors.notYourTurn, components: [] });
     return;
   }
 
-  await interaction.update({ content: "Procesando ataque…", components: [] });
+  await interaction.update({ content: T.battle.attack.processingAttack, components: [] });
 
   // A turn_action must already exist — it was created when the player clicked Atacar.
   const pending = await getPendingTurnAction(ctx.battle.id, ctx.battle.round, ctx.active.id);
   if (!pending) {
-    await interaction.editReply({ content: "No hay una acción de turno pendiente. Vuelve a presionar **Atacar**." });
+    await interaction.editReply({ content: T.battle.errors.noPendingAction });
     return;
   }
 
@@ -525,8 +685,8 @@ export async function handleTurnMoveSelect(interaction: StringSelectMenuInteract
   const casterArch = caster ? archetypes.get(caster.archetype.toLowerCase()) : undefined;
   const move       = moves.get(moveId.toLowerCase());
 
-  if (!caster) { await interaction.editReply({ content: "No pude cargar los datos del atacante." }); return; }
-  if (!move)   { await interaction.editReply({ content: "Movimiento no encontrado." });             return; }
+  if (!caster) { await interaction.editReply({ content: T.battle.errors.cannotLoadAttacker }); return; }
+  if (!move)   { await interaction.editReply({ content: T.battle.errors.moveNotFound });       return; }
 
   // Replay ccRolls stored from Atacar; roll fresh hit/damage if not yet set.
   const inputs = { battle: ctx.battle, caster: ctx.active, casterChar: caster, casterArch, move, participants: ctx.participants, chars, archetypes };
@@ -536,9 +696,10 @@ export async function handleTurnMoveSelect(interaction: StringSelectMenuInteract
     ccRolls:    pending.ccRolls,
   });
 
-  // Persist the move + attack rolls (idempotent: if moveId was already set,
-  // same rolls come back from `pending.*` so this is a no-op write).
-  await updateTurnActionMove(pending.id, move.id, usedDice.hitRoll, usedDice.damageRoll);
+  // Persist the move + attack rolls + any application rolls (CONFUSED duration).
+  // Idempotent: if moveId was already set, same rolls come back from `pending.*`
+  // so the overwrite is effectively a no-op.
+  await updateTurnActionMove(pending.id, move.id, usedDice.hitRoll, usedDice.damageRoll, usedDice.ccRolls);
 
   await interaction.editReply({
     content:    outcome.ephemeralContent,
@@ -551,32 +712,32 @@ export async function handleTurnMoveSelect(interaction: StringSelectMenuInteract
 export async function handleTurnPostButton(interaction: ButtonInteraction): Promise<void> {
   const channel = interaction.channel;
   if (!isBattleChannel(channel)) {
-    await interaction.reply({ content: "Canal inválido.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.battle.errors.invalidChannel, flags: MessageFlags.Ephemeral });
     return;
   }
 
   const actionId = interaction.customId.slice(TURN_POST_BUTTON_PREFIX.length);
   const action   = await getTurnActionById(actionId);
   if (!action) {
-    await interaction.reply({ content: "Acción no encontrada.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.battle.errors.actionNotFound, flags: MessageFlags.Ephemeral });
     return;
   }
   if (action.status === "POSTED") {
-    await interaction.reply({ content: "Esta acción ya fue publicada.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.battle.errors.actionAlreadyPublished, flags: MessageFlags.Ephemeral });
     return;
   }
 
   const ctx = await activeContext(action.battleId);
   if (!ctx) {
-    await interaction.reply({ content: "Esta batalla ya no está activa.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.battle.errors.battleInactive, flags: MessageFlags.Ephemeral });
     return;
   }
   if (ctx.active.id !== action.participantId) {
-    await interaction.reply({ content: "Ya no es tu turno.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.battle.errors.notYourTurn, flags: MessageFlags.Ephemeral });
     return;
   }
   if (ctx.active.userId !== interaction.user.id) {
-    await interaction.reply({ content: "Solo el jugador activo puede postear.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.battle.errors.onlyActiveCanPost, flags: MessageFlags.Ephemeral });
     return;
   }
 
@@ -589,7 +750,7 @@ export async function handleTurnPostButton(interaction: ButtonInteraction): Prom
   const move       = action.moveId ? moves.get(action.moveId.toLowerCase()) ?? null : null;
   const casterArch = caster ? archetypes.get(caster.archetype.toLowerCase()) : undefined;
   if (!caster) {
-    await interaction.editReply({ content: "No pude recomponer la acción. Intenta de nuevo.", components: [] });
+    await interaction.editReply({ content: T.battle.errors.cannotRebuildAction, components: [] });
     return;
   }
 
@@ -624,7 +785,10 @@ export async function handleTurnPostButton(interaction: ButtonInteraction): Prom
   // Caster's own turn ended — clear whatever opponents had piled on them.
   await clearRecentDamages(ctx.active.id);
 
-  await markTurnActionPosted(action.id);
+  // Full detail snapshot for the Información button, persisted alongside the
+  // action so replay doesn't depend on live state at click time.
+  const detailText = outcome.publicMessages.join("\n\n");
+  await markTurnActionPosted(action.id, detailText);
 
   const freshBattle = await getBattleById(ctx.battle.id);
   const freshParts  = await listParticipants(ctx.battle.id);
@@ -635,16 +799,68 @@ export async function handleTurnPostButton(interaction: ButtonInteraction): Prom
     await starterMsg.edit({ embeds: [renderBattleEmbed(freshBattle, freshParts)] });
   }
 
-  for (const msg of outcome.publicMessages) {
-    await channel.send({ content: msg });
+  const summary = outcome.summaryMessages.join("\n");
+  if (summary) {
+    await channel.send({
+      content:    summary,
+      components: [infoButtonRow(action.id)],
+    });
   }
 
-  await interaction.editReply({ content: "✅ Ataque publicado.", components: [] });
+  // Strip Atacar/Escapar from the turn-header message so the post is final.
+  await clearTurnHeaderButtons(channel, ctx.battle.id);
+
+  // No ephemeral acknowledgement — just remove the Postear preview.
+  await interaction.deleteReply().catch(() => undefined);
 
   const latest = await getBattleById(ctx.battle.id);
   if (latest && starterMsg) {
     const ended = await maybeEndBattle(channel, starterMsg, latest);
     if (!ended) await advanceTurn(channel, ctx.battle.id);
+  }
+}
+
+// ---------------- Información button ----------------
+
+export async function handleTurnInfoButton(interaction: ButtonInteraction): Promise<void> {
+  const actionId = interaction.customId.slice(TURN_INFO_BUTTON_PREFIX.length);
+  const action   = await getTurnActionById(actionId);
+  if (!action || !action.detailText) {
+    await interaction.reply({
+      content: T.battle.attack.infoUnavailable,
+      flags:   MessageFlags.Ephemeral,
+    });
+    return;
+  }
+  await interaction.reply({
+    content: action.detailText.slice(0, 2000),
+    flags:   MessageFlags.Ephemeral,
+  });
+}
+
+/** Finds the most recent channel message carrying the turn-action row for this
+ *  battle and clears its components so the Atacar/Escapar buttons disappear
+ *  once the turn has been posted. Searches a short recent window — a newer
+ *  turn header for the next participant will be posted right after and should
+ *  still be the latest message in the channel. */
+async function clearTurnHeaderButtons(channel: BattleChannel, battleId: string): Promise<void> {
+  const target = `${TURN_ATTACK_BUTTON_PREFIX}${battleId}`;
+  try {
+    const recent = await channel.messages.fetch({ limit: 15 });
+    for (const msg of recent.values()) {
+      if (msg.components.length === 0) continue;
+      // discord.js's Message.components is a union of layout types; we only care
+      // whether any nested button customId matches this battle's Atacar button.
+      const row: { components?: Array<{ customId?: string | null }> } | undefined =
+        (msg.components as unknown as Array<{ components?: Array<{ customId?: string | null }> }>)
+          .find((r) => r.components?.some((c) => c.customId === target));
+      if (row) {
+        await msg.edit({ components: [] }).catch(() => undefined);
+        return;
+      }
+    }
+  } catch {
+    // Non-fatal — buttons will just linger until the next turn header overwrites the view.
   }
 }
 
@@ -744,13 +960,28 @@ function buildCasterStatLine(
   return `HP ${hp}/${caster.maxHp}${dmgTags} | ${parts.join(" | ")}`;
 }
 
-function conditionLine(name: string, value: string): string {
-  const base    = value.split(":")[0];
+function conditionLine(name: string, token: string): string {
+  const parts   = token.split(":");
+  const base    = parts[0];
+  const nRaw    = parts[1];
   const label   = CONDITION_LABELS[base] ?? base.toLowerCase().replace(/_/g, " ");
   const shortCd = CONDITION_SHORT_CODES[base];
-  return shortCd
-    ? `**${name}** ha sido ${label} (${shortCd}).`
-    : `**${name}** ha sido ${label}.`;
+  const extra   = base === "CONFUSED" && nRaw
+    ? T.battle.conditions.confusedDurationTag(parseInt(nRaw, 10))
+    : "";
+  return T.battle.attack.conditionApplied(name, `${label}${extra}`, shortCd);
+}
+
+function statusCooldownBlockLine(name: string, value: string, targetConditions: string[]): string {
+  const base  = value.split(":")[0];
+  const label = CONDITION_LABELS[base] ?? base.toLowerCase().replace(/_/g, " ");
+  return T.battle.attack.statusCooldownBlock(name, label, statusCooldownRemaining(targetConditions));
+}
+
+function volatileStackFullLine(name: string, value: string): string {
+  const base  = value.split(":")[0];
+  const label = CONDITION_LABELS[base] ?? base.toLowerCase().replace(/_/g, " ");
+  return T.battle.conditions.volatileStackFull(name, label);
 }
 
 function statTokenLabel(token: string): string {
@@ -777,53 +1008,53 @@ type NarrativeInput = {
 function buildAttackNarrative(n: NarrativeInput): string {
   const header = `\`\`\`\n${n.casterStatLine}\n\`\`\``;
   if (!n.canAct) {
-    return `${header}\n🚫 **${n.casterName}** no puede actuar este turno (${n.blockingReason ?? "estado"}).`;
+    return `${header}\n${T.battle.attack.cannotAct(n.casterName, n.blockingReason ?? "estado")}`;
   }
   // can act but hasn't picked a move yet — no public narrative to publish.
   if (!n.hasMove) return header;
   if (!n.target) {
-    return `${header}\n**${n.casterName}** ha usado **${n.moveName}** pero no hay objetivo válido.`;
+    return `${header}\n${T.battle.attack.noValidTarget(n.casterName, n.moveName)}`;
   }
 
-  const l1 = `${header}\n**${n.casterName}** ha usado **${n.moveName}** contra **${n.target.displayName}**.`;
+  const l1 = `${header}\n${T.battle.attack.moveUsedAgainst(n.casterName, n.moveName, n.target.displayName)}`;
 
   // Immune short-circuit: no hit roll was made, no damage, no secondary effects.
   if (n.damageLog?.immune && !n.hitLog) {
-    return `${l1}\n🛡️ **${n.target.displayName}** es inmune al ataque — no tiene efecto.`;
+    return `${l1}\n${T.battle.attack.immuneToMove(n.target.displayName)}`;
   }
 
   const h = n.hitLog;
   if (!h) return l1;
 
   let hitLabel: string;
-  if (h.crit)               hitLabel = "Acierto Crítico";
-  else if (h.hit)           hitLabel = "Acierto";
-  else if (h.natural === 1) hitLabel = "Fallo (Natural 1)";
-  else                      hitLabel = "Fallo";
+  if (h.crit)               hitLabel = T.battle.attack.hitLabels.crit;
+  else if (h.hit)           hitLabel = T.battle.attack.hitLabels.hit;
+  else if (h.natural === 1) hitLabel = T.battle.attack.hitLabels.nat1;
+  else                      hitLabel = T.battle.attack.hitLabels.miss;
   const mod       = h.total - h.roll;
   const modStr    = mod >= 0 ? `+ ${mod}` : `- ${Math.abs(mod)}`;
   const breakdown = h.natural === 20 ? "" : ` (1d20 [${h.roll}] ${modStr})`;
-  const l2        = `🎯 HIT ${h.total}${breakdown} | ${hitLabel}`;
+  const l2        = T.battle.attack.hitLine(h.total, breakdown, hitLabel);
 
   if (!h.hit) {
-    return [l1, l2, "No ha podido atacar."].join("\n");
+    return [l1, l2, T.battle.attack.failedAttack].join("\n");
   }
 
   const lines: string[] = [l1, l2];
   const d = n.damageLog;
   if (d) {
     if (d.immune) {
-      lines.push(`**${n.target.displayName}** es inmune al ataque — no recibe daño.`);
+      lines.push(T.battle.attack.immuneNoDamage(n.target.displayName));
     } else {
       const terms = [
         `${d.diceLabel}[${d.diceRolls.join("+")}]`,
         `${d.atkLabel} ${signed(d.atkMod)}`,
       ];
-      if (d.stab)          terms.push(`STAB ${signed(d.stab)}`);
-      if (d.effectiveness) terms.push(`Efectividad ${signed(d.effectiveness)}`);
+      if (d.stab)          terms.push(`${T.battle.attack.damageTermStab} ${signed(d.stab)}`);
+      if (d.effectiveness) terms.push(`${T.battle.attack.damageTermEffect} ${signed(d.effectiveness)}`);
       const critTag = d.critMult > 1 ? ` ×${d.critMult}` : "";
-      lines.push(`⚔️ Inflige **${d.preReductionDmg}** daño (${terms.join(" + ")})${critTag}.`);
-      lines.push(`**${n.target.displayName}** recibe **${d.final}** de daño (${d.preReductionDmg} − ${d.defLabel} ${d.defMod}).`);
+      lines.push(T.battle.attack.damageInflict(d.preReductionDmg, terms.join(" + "), critTag));
+      lines.push(T.battle.attack.damageTaken(n.target.displayName, d.final, d.preReductionDmg, d.defLabel, d.defMod));
     }
   }
 

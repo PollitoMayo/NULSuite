@@ -14,17 +14,18 @@ import {
   setActiveParticipant,
   setBattleStatus,
 } from "../db/battles.js";
+import { T } from "../texts.js";
 
 export const contextMenuCommand: ContextMenuCommand = {
   data: new ContextMenuCommandBuilder()
-    .setName("Finalizar batalla")
+    .setName(T.commands.battleEnd.name)
     .setType(ApplicationCommandType.Message),
 
   async execute(interaction: MessageContextMenuCommandInteraction) {
     const channel = interaction.channel;
     if (!isBattleChannel(channel)) {
       await interaction.reply({
-        content: "Solo se puede finalizar una batalla desde un canal de texto o hilo.",
+        content: T.battle.end.channelOnlyForEnd,
         flags:   MessageFlags.Ephemeral,
       });
       return;
@@ -34,14 +35,14 @@ export const contextMenuCommand: ContextMenuCommand = {
     const battle = await getBattleByMessage(channel.id, target.id);
     if (!battle) {
       await interaction.reply({
-        content: "Ese mensaje no corresponde a una batalla registrada.",
+        content: T.battle.end.messageNotABattle,
         flags:   MessageFlags.Ephemeral,
       });
       return;
     }
     if (battle.status === "ENDED") {
       await interaction.reply({
-        content: "La batalla ya estaba finalizada.",
+        content: T.battle.end.alreadyFinished,
         flags:   MessageFlags.Ephemeral,
       });
       return;
@@ -58,11 +59,11 @@ export const contextMenuCommand: ContextMenuCommand = {
 
     const labels = labelsOf(battle);
     await channel.send({
-      content: `🛑 Batalla **${labels.a}** vs **${labels.b}** finalizada manualmente por <@${interaction.user.id}>.`,
+      content: T.battle.end.manuallyFinished(labels.a, labels.b, interaction.user.id),
     });
 
     await interaction.reply({
-      content: "Batalla finalizada.",
+      content: T.battle.end.finished,
       flags:   MessageFlags.Ephemeral,
     });
   },

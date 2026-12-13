@@ -5,9 +5,21 @@ import {
   participantsFieldName, sidesDescription,
   type Side,
 } from "./constants.js";
-import { buildParticipantLine } from "./participant.js";
+import { buildParticipantLine, isConditionToken } from "./participant.js";
+import { STATUS_COOLDOWN_TOKEN } from "./conditions.js";
 import { labelsOf } from "../db/battles.js";
 import type { Battle, BattleParticipant, StatModifiers } from "../db/schema.js";
+
+/** Strips internal-only tokens (STATUS_COOLDOWN) and the `:N` age/counter suffix
+ *  so the participant line shows just human-readable condition bases. */
+function cleanConditionsForDisplay(conditions: string[]): string[] {
+  const out: string[] = [];
+  for (const c of conditions) {
+    if (isConditionToken(c, STATUS_COOLDOWN_TOKEN)) continue;
+    out.push(c.split(":")[0]);
+  }
+  return out;
+}
 
 function tokensFromStatModifiers(mods: StatModifiers): string[] {
   const out: string[] = [];
@@ -46,7 +58,7 @@ function buildInitiativeFieldFromDb(
 export function renderBattleEmbed(battle: Battle, participants: BattleParticipant[]): EmbedBuilder {
   const bySide: Record<Side, string[]> = { A: [], B: [] };
   for (const p of participants) {
-    const effects = [...tokensFromStatModifiers(p.statModifiers), ...p.conditions];
+    const effects = [...tokensFromStatModifiers(p.statModifiers), ...cleanConditionsForDisplay(p.conditions)];
     bySide[p.side as Side].push(
       buildParticipantLine({
         side:        p.side as Side,

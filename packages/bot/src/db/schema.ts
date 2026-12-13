@@ -101,6 +101,9 @@ export const turnActions = pgTable(
     hitRoll:       integer("hit_roll"),
     damageRoll:    integer("damage_roll"),
     ccRolls:       jsonb("cc_rolls").$type<Record<string, number[]>>().notNull().default({}),
+    /** Full narrative snapshot built at Post time. Rendered on demand by the
+     *  "Información" button so the channel keeps only the brief summary. */
+    detailText:    text("detail_text"),
     createdAt:     timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     postedAt:      timestamp("posted_at",  { withTimezone: true }),
   },

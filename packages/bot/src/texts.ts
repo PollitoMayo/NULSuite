@@ -1,0 +1,275 @@
+/** Renders the trailing "último turno" / "N turnos restantes" clause used by
+ *  the confusion lines. `turns` is the current counter at check time (i.e.,
+ *  includes this turn). 1 means "this is the last turn — expires at EOT". */
+function confusedTurnsTag(turns: number): string {
+  if (turns <= 0) return "";
+  if (turns === 1) return " Último turno de confusión.";
+  return ` Restan ${turns} turnos de confusión.`;
+}
+
+/**
+ * Centralised Spanish user-facing text for the Discord bot.
+ *
+ * All strings the bot sends to Discord (replies, embeds, modal labels,
+ * button labels, condition/narrative lines) live here. Call sites import `T`
+ * and reach into the nested namespaces. Templated strings are exposed as
+ * arrow functions that take the dynamic bits as arguments — this keeps
+ * TypeScript signatures explicit at the call site.
+ *
+ * Structural constants that double as parser anchors (field names, prefixes,
+ * regexes) stay in `battle/constants.ts`; this module is strictly for
+ * *human-facing text*.
+ */
+
+export const T = {
+  battle: {
+    // ----- Generic ephemeral error / ack replies -----
+    errors: {
+      invalidChannel:           "Canal inválido.",
+      invalidChannelForStart:   "Canal inválido para iniciar batalla.",
+      invalidButton:            "Botón inválido.",
+      invalidSelection:         "Selección inválida.",
+      battleInactive:           "Batalla inactiva.",
+      battleAlreadyStarted:     "La batalla ya comenzó.",
+      battleNotRegistered:      "Batalla no registrada en la DB.",
+      battleNotRegisteredHint:  "Batalla no registrada en la DB. Iniciar una nueva con `/nul battle init`.",
+      noPendingAction:          "No hay acción de turno pendiente. Presionar **Atacar** de nuevo.",
+      cannotRebuildAction:      "Error al recomponer la acción. Reintentar.",
+      actionNotFound:           "Acción no encontrada.",
+      actionAlreadyPublished:   "Acción ya publicada.",
+      notYourTurn:              "Fuera de turno.",
+      onlyActiveCanPost:        "Solo el jugador activo puede postear.",
+      moveNotFound:             "Movimiento no encontrado.",
+      cannotLoadAttacker:       "Error al cargar datos del atacante.",
+      characterNotFound:        "Personaje no encontrado.",
+      noCharactersAvailable:    "No hay personajes disponibles.",
+      battleMessageNotFound:    "Mensaje de batalla no encontrado.",
+      needTwoParticipants:      "Se requieren al menos 2 participantes para comenzar.",
+      notYourTurnNamed:         (name: string) => `Turno activo: **${name}**.`,
+      cannotLoadParticipant:    (name: string) => `Error al cargar datos de **${name}**.`,
+      noMovesAssigned:          (superName: string) => `**${superName}** no tiene movimientos asignados.`,
+      noValidMovesInSheet:      (superName: string) => `**${superName}** no tiene movimientos válidos en la hoja.`,
+    },
+
+    // ----- Battle setup / join flow -----
+    setup: {
+      modalTitle:        "Nombrar los bandos",
+      modalLabelSideA:   "Nombre del Bando A",
+      modalLabelSideB:   "Nombre del Bando B",
+      modalPlaceholderA: "p. ej. Rojos",
+      modalPlaceholderB: "p. ej. Azules",
+      startButtonLabel:  "Comenzar",
+      battleStarted:    (labelA: string, labelB: string) =>
+        `⚔️ **Batalla iniciada** — **${labelA}** vs **${labelB}**. Esperando participantes.`,
+      postCreated:      (labelA: string, labelB: string) =>
+        `Post de batalla creado — **${labelA}** vs **${labelB}**.`,
+      chooseCharacter:            (sideLabel: string) => `Selecciona personaje para **${sideLabel}**:`,
+      characterPickerPlaceholder: (sideLabel: string) => `Selecciona personaje de ${sideLabel}`,
+      joined:   (name: string, sideLabel: string, maxHp: number) =>
+        `Unión completada: **${name}** en **${sideLabel}** (${maxHp}/${maxHp} HP).`,
+      movedSide:  (name: string, oldLabel: string, newLabel: string) =>
+        `Participante movido: **${name}** — de **${oldLabel}** a **${newLabel}**.`,
+      leftSide:   (name: string, sideLabel: string) =>
+        `Participante retirado: **${name}** de **${sideLabel}**.`,
+      battleInProgress: (labelA: string, labelB: string) =>
+        `⚔️ **Batalla en curso** — **${labelA}** vs **${labelB}**`,
+      initiativesReady: (orderedList: string) => `🎲 **Iniciativas listas:**\n${orderedList}`,
+    },
+
+    // ----- Turn flow / initiative -----
+    flow: {
+      turnHeaderWithRound: (round: number, userId: string, name: string, activeMarker: string) =>
+        `▶️ **Ronda ${round}** — turno de <@${userId}> **${name}** ${activeMarker}`,
+      turnHeader: (userId: string, name: string, activeMarker: string) =>
+        `▶️ Turno de <@${userId}> **${name}** ${activeMarker}`,
+      initialTurnHeader: (userId: string, name: string, activeMarker: string) =>
+        `▶️ **Ronda 1** — turno de <@${userId}> **${name}** ${activeMarker}`,
+      initiativeTie: (value: number, rerolls: string) => `Empate en **${value}** → ${rerolls}`,
+      escaped: (userId: string, name: string) =>
+        `🏃 <@${userId}> **${name}** escapa del campo de batalla.`,
+    },
+
+    // ----- Attack flow -----
+    attack: {
+      attackButtonLabel:     "Atacar",
+      escapeButtonLabel:     "Escapar",
+      postButtonLabel:       "Postear",
+      infoButtonLabel:       "Información",
+      infoUnavailable:       "Sin información disponible para esta acción.",
+      movePickerPlaceholder: "Selecciona movimiento",
+      movePickerPrompt:      (superName: string) => `Selecciona movimiento de **${superName}**:`,
+      processingAttack:      "Procesando ataque…",
+      rpHint:                "_Escribe el RP en el canal. Pulsar **Postear** para aplicar el ataque y pasar el turno._",
+      statReceived: (name: string, statLabel: string) => `**${name}** ha recibido ${statLabel}.`,
+      conditionApplied: (name: string, label: string, shortCode: string | undefined) =>
+        shortCode ? `**${name}** ha sido ${label} (${shortCode}).` : `**${name}** ha sido ${label}.`,
+      statusCooldownBlock: (name: string, label: string, turnsLeft: number) =>
+        `🛡️ **${name}** es inmune a ${label} — cooldown de estado activo (${turnsLeft} turno${turnsLeft === 1 ? "" : "s"} restante${turnsLeft === 1 ? "" : "s"}).`,
+      // Narrative composition
+      cannotAct: (name: string, reason: string) =>
+        `🚫 **${name}** no puede actuar este turno (${reason}).`,
+      noValidTarget: (casterName: string, moveName: string) =>
+        `**${casterName}** ha usado **${moveName}** pero no hay objetivo válido.`,
+      moveUsedAgainst: (casterName: string, moveName: string, targetName: string) =>
+        `**${casterName}** ha usado **${moveName}** contra **${targetName}**.`,
+      immuneToMove: (targetName: string) =>
+        `🛡️ **${targetName}** es inmune al ataque — no tiene efecto.`,
+      immuneNoDamage: (targetName: string) =>
+        `**${targetName}** es inmune al ataque — no recibe daño.`,
+      failedAttack: "No ha podido atacar.",
+      hitLabels: {
+        crit:   "Acierto Crítico",
+        hit:    "Acierto",
+        nat1:   "Fallo (Natural 1)",
+        miss:   "Fallo",
+      },
+      hitLine: (total: number, breakdown: string, hitLabel: string) =>
+        `🎯 HIT ${total}${breakdown} | ${hitLabel}`,
+      damageInflict: (preDmg: number, terms: string, critTag: string) =>
+        `⚔️ Inflige **${preDmg}** daño (${terms})${critTag}.`,
+      damageTaken: (targetName: string, finalDmg: number, preDmg: number, defLabel: string, defMod: number) =>
+        `**${targetName}** recibe **${finalDmg}** de daño (${preDmg} − ${defLabel} ${defMod}).`,
+      damageTermStab:    "STAB",
+      damageTermEffect:  "Efectividad",
+    },
+
+    // ----- Compact per-event summary lines (public channel post) -----
+    // Full detail is captured in the per-event messages above and shown via
+    // the "Información" button on the posted summary.
+    summary: {
+      cured:            (name: string, labelText: string) => `✨ **${name}** se cura de ${labelText}.`,
+      cannotAct:        (name: string, reason: string) => `🚫 **${name}** no actúa este turno (${reason}).`,
+      hpLost:           (name: string, dmg: number, labelText: string) => `💥 **${name}** pierde ${dmg} HP por ${labelText}.`,
+      selfHit:          (name: string, dmg: number) => `💢 **${name}** se golpea (${dmg} HP) por confusión.`,
+      hit:              (casterName: string, dmg: number, targetName: string, moveName: string) =>
+        `⚔️ **${casterName}** hace ${dmg} de daño a **${targetName}** con **${moveName}**.`,
+      crit:             (casterName: string, dmg: number, targetName: string, moveName: string) =>
+        `💥 **${casterName}** acierta un crítico y hace ${dmg} de daño a **${targetName}** con **${moveName}**.`,
+      miss:             (casterName: string, targetName: string, moveName: string) =>
+        `🎯 **${casterName}** falla **${moveName}** contra **${targetName}**.`,
+      noTarget:         (casterName: string, moveName: string) =>
+        `**${casterName}** usa **${moveName}**, sin objetivo válido.`,
+      typeImmune:       (casterName: string, targetName: string, moveName: string) =>
+        `🛡️ **${targetName}** es inmune a **${moveName}** de **${casterName}**.`,
+      noDamageMove:     (casterName: string, targetName: string, moveName: string) =>
+        `**${casterName}** usa **${moveName}** contra **${targetName}**.`,
+      targetDefeated:   (targetName: string) => `☠️ **${targetName}** queda debilitado.`,
+      conditionNow:     (name: string, labelText: string) => `🌀 **${name}** se encuentra ${labelText}.`,
+      statChange:       (name: string, statLabel: string) => `📊 **${name}**: ${statLabel}.`,
+      cooldownImmune:   (name: string, labelText: string) => `🛡️ **${name}** es inmune a ${labelText} (cooldown).`,
+      volatileFull:     (name: string, labelText: string) => `⛔ **${name}** no recibe ${labelText} (2 volátiles activos).`,
+      weatherChange:    (labelText: string) => `🌪️ Clima: **${labelText}**.`,
+      terrainChange:    (labelText: string) => `🌿 Terreno: **${labelText}**.`,
+      confusedEnds:     (name: string) => `💢 **${name}** se recupera de la confusión.`,
+    },
+
+    // ----- Status effect / condition messages (status at turn start + end) -----
+    conditions: {
+      // Shared "damage line" format used by BRN/PSN/FRB. When the raw roll fell
+      // below the status-damage floor (2), appends "→ mínimo 2" so the accounting
+      // (roll vs. HP lost) adds up for the reader.
+      damageLine: (name: string, labelText: string, dmg: number, dice: string, rawRoll: number) => {
+        const floorNote = dmg > rawRoll ? ` → mínimo ${dmg}` : "";
+        return `⚠️ **${name}** está ${labelText}. Daño: 🎲 ${dice} [${rawRoll}]${floorNote}. Pierde ${dmg} HP.`;
+      },
+      // Shared situational-save success/fail format (1d10).
+      situationalSuccess: (name: string, labelText: string, roll: number, target: number, actEffect: string) =>
+        `**${name}** está ${labelText}. Save: 🎲 [${roll}] ≥ ${target}. **Éxito** — ${actEffect}.`,
+      situationalFail: (name: string, labelText: string, roll: number, target: number, failEffect: string) =>
+        `**${name}** está ${labelText}. Save: 🎲 [${roll}] < ${target}. **Fallo** — ${failEffect}.`,
+      // Salvation-save (1d20 ≥ 15) success/fail format.
+      salvationSuccess: (name: string, labelText: string, roll: number, target: number, actEffect: string) =>
+        `🛡️ **${name}** intenta curarse de ${labelText}. Save: 🎲 1d20 [${roll}] ≥ ${target}. **Éxito** — ${actEffect}.`,
+      salvationFail: (name: string, labelText: string, roll: number, target: number, failEffect: string) =>
+        `🛡️ **${name}** intenta curarse de ${labelText}. Save: 🎲 1d20 [${roll}] < ${target}. **Fallo** — ${failEffect}.`,
+      // Act / fail effect fragments passed into the save-line formatters.
+      cureNoDamage:      "se cura y no recibe daño",
+      cureCanAct:        "se cura y puede actuar",
+      thawAndAct:        "se descongela y puede actuar",
+      wakeAndAct:        "despierta y puede actuar",
+      canAct:            "puede actuar",
+      cannotActTurn:     "no puede actuar este turno",
+      stayFrozen:        "sigue congelado, no puede actuar este turno",
+      staySleeping:      "sigue dormido, no puede actuar este turno",
+      resistsSleep:      "resiste el sueño",
+      stillAffected:     (labelText: string) => `sigue ${labelText}`,
+      stillWith:         (labelText: string) => `sigue con ${labelText}`,
+      recoveredFrom:     (labelText: string) => `se ha recuperado de ${labelText}`,
+      // Special lines
+      sleepyFellAsleep: (name: string, sleepyLabel: string, sleepLabel: string, roll: number) =>
+        `**${name}** está ${sleepyLabel}. Save: 🎲 [${roll}] < 6. **Fallo** — se ha dormido (${sleepLabel}).`,
+      cursedDamage: (name: string, labelText: string, rawRoll: number, dmg: number) => {
+        const floorNote = dmg > rawRoll ? ` → mínimo ${dmg}` : "";
+        return `🪦 **${name}** está ${labelText}. Daño: 🎲 1d12 [${rawRoll}]${floorNote}. Pierde ${dmg} HP.`;
+      },
+      flinchedLose: (name: string, labelText: string) =>
+        `**${name}** está ${labelText} — pierde el turno. Se recupera al final del turno.`,
+      confusedSelfHit: (name: string, saveRoll: number, rawDmg: number, dmg: number, turnsLeft: number) => {
+        const floorNote = dmg > rawDmg ? ` → mínimo ${dmg}` : "";
+        const leftNote  = confusedTurnsTag(turnsLeft);
+        return `💢 **${name}** está confuso. Save: 🎲 1d10 [${saveRoll}] ≤ 3 — se golpea a sí mismo: 🎲 1d4 [${rawDmg}]${floorNote}. Pierde ${dmg} HP y pierde el turno.${leftNote}`;
+      },
+      confusedResists: (name: string, saveRoll: number, turnsLeft: number) =>
+        `💢 **${name}** está confuso. Save: 🎲 1d10 [${saveRoll}] > 3 — mantiene el control y puede actuar.${confusedTurnsTag(turnsLeft)}`,
+      confusedExpires: (name: string) => `💢 **${name}** se recupera de la confusión.`,
+      confusedDurationTag: (turns: number) => ` por ${turns} turno${turns === 1 ? "" : "s"}`,
+      infatuationBlock: (name: string, saveRoll: number) =>
+        `💕 **${name}** está enamorado. Save: 🎲 1d10 [${saveRoll}] ≤ 3 — no actúa este turno.`,
+      infatuationResists: (name: string, saveRoll: number) =>
+        `💕 **${name}** está enamorado. Save: 🎲 1d10 [${saveRoll}] > 3 — logra actuar.`,
+      volatileStackFull: (name: string, labelText: string) =>
+        `⛔ **${name}** no puede recibir ${labelText} — ya tiene 2 efectos volátiles activos.`,
+      frozenGraceTurn: (name: string, labelText: string) =>
+        `🧊 **${name}** está ${labelText} — primer turno, no puede actuar.`,
+      sleepGraceTurn: (name: string, labelText: string) =>
+        `💤 **${name}** está ${labelText} — primer turno, no puede actuar.`,
+      toxEotDamage: (name: string, labelText: string, n: number, rawRoll: number, dmg: number) => {
+        const floorNote = dmg > rawRoll ? ` → mínimo ${dmg}` : "";
+        return `⚠️ **${name}** está ${labelText}. Daño de fin de turno: 🎲 ${n}d4 [${rawRoll}]${floorNote}. Pierde ${dmg} HP.`;
+      },
+    },
+
+    // ----- Weather / terrain / field -----
+    field: {
+      weatherDamage: (name: string, weatherLabel: string, dmg: number) =>
+        `⚠️ 🌪️ **${weatherLabel}**: **${name}** pierde ${dmg} HP (¹⁄₁₆ HP máx).`,
+      terrainHeal: (name: string, terrainLabel: string, heal: number) =>
+        `🌿 **${terrainLabel}**: **${name}** recupera ${heal} HP.`,
+      weatherChange: (weatherLabel: string) => `🌪️ El clima cambia a **${weatherLabel}**.`,
+      terrainChange: (terrainLabel: string) => `🌿 El terreno cambia a **${terrainLabel}**.`,
+    },
+
+    // ----- Ability triggers -----
+    ability: {
+      activated: (abilityName: string, casterName: string) =>
+        `⚡ Se activa la habilidad **${abilityName}** de **${casterName}**.`,
+      receivesOne: (names: string, list: string) => `${names} recibe: ${list}`,
+      receivesMany: (names: string, list: string) => `${names} reciben: ${list}`,
+    },
+
+    // ----- Battle end -----
+    end: {
+      winner:  (sideLabel: string) => `🏆 **${sideLabel}** gana la batalla.`,
+      draw:    "🤝 Empate — ningún lado queda en pie.",
+      finishedTag: "_La batalla ha terminado._",
+      manuallyFinished: (labelA: string, labelB: string, userId: string) =>
+        `🛑 Batalla **${labelA}** vs **${labelB}** finalizada manualmente por <@${userId}>.`,
+      alreadyFinished: "La batalla ya estaba finalizada.",
+      finished:         "Batalla finalizada.",
+      channelOnlyForEnd: "Solo se puede finalizar una batalla desde un canal de texto o hilo.",
+      messageNotABattle: "Ese mensaje no corresponde a una batalla registrada.",
+    },
+  },
+
+  // ----- Slash command metadata (descriptions, labels) -----
+  commands: {
+    battle: {
+      groupDescription: "Comandos de batalla",
+      initDescription:  "Inicia una batalla en este canal eligiendo el nombre de cada bando",
+      initChannelOnly:  "Este comando solo puede usarse en un canal de texto o hilo del servidor.",
+    },
+    battleEnd: {
+      name: "Finalizar batalla",
+    },
+  },
+} as const;

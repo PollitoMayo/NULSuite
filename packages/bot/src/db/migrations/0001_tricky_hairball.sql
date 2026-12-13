@@ -1,0 +1,1 @@
+ALTER TABLE "turn_actions" ADD COLUMN "detail_text" text;

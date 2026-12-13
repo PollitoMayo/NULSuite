@@ -6,6 +6,7 @@ import { hasEscapedMarker, keyOf, parseParticipantLine } from "./participant.js"
 import { getInitiativeField, getPendingInitField } from "./field.js";
 import { loadArchetypeSpdMap, loadCharacters, displayNameOf } from "./data.js";
 import { rollD20 } from "./dice.js";
+import { T } from "../texts.js";
 
 export function extractInitEntries(field: string | undefined): InitEntry[] {
   if (!field) return [];
@@ -152,7 +153,7 @@ export async function mergePendingInitiatives(
         rerolls.push(`**${e.name}** [${r}]🎲+${spd}=${t}`);
         pendingCopy[i] = { ...e, initiative: t };
       }
-      rerollLog.push(`Empate en **${value}** → ${rerolls.join(" · ")}`);
+      rerollLog.push(T.battle.flow.initiativeTie(value, rerolls.join(" · ")));
     }
     if (!rerolled) break;
   }

@@ -326,16 +326,19 @@ export async function createTurnAction(args: {
 
 /** Updates the move + rolls of an existing turn action after the player
  *  picks a move. Used by the two-step flow where Atacar locks in the
- *  condition rolls and the selector locks in the attack rolls. */
+ *  condition rolls and the selector locks in the attack + application rolls.
+ *  Passes the full merged ccRolls back so that per-application rolls
+ *  (e.g. CONFUSED duration) persist and Post replays them deterministically. */
 export async function updateTurnActionMove(
   id:         string,
   moveId:     string,
   hitRoll:    number | null,
   damageRoll: number | null,
+  ccRolls:    Record<string, number[]>,
 ): Promise<void> {
   await db
     .update(turnActions)
-    .set({ moveId, hitRoll, damageRoll })
+    .set({ moveId, hitRoll, damageRoll, ccRolls })
     .where(eq(turnActions.id, id));
 }
 
@@ -344,9 +347,9 @@ export async function getTurnActionById(id: string): Promise<TurnAction | null> 
   return rows[0] ?? null;
 }
 
-export async function markTurnActionPosted(id: string): Promise<void> {
+export async function markTurnActionPosted(id: string, detailText: string): Promise<void> {
   await db
     .update(turnActions)
-    .set({ status: "POSTED", postedAt: sql`now()` })
+    .set({ status: "POSTED", postedAt: sql`now()`, detailText })
     .where(eq(turnActions.id, id));
 }

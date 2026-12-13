@@ -61,6 +61,7 @@ export const TURN_ATTACK_BUTTON_PREFIX = "battle:turn:attack:";
 export const TURN_ESCAPE_BUTTON_PREFIX = "battle:turn:escape:";
 export const TURN_MOVE_SELECT_PREFIX   = "battle:turn:move:";
 export const TURN_POST_BUTTON_PREFIX   = "battle:turn:post:";
+export const TURN_INFO_BUTTON_PREFIX   = "battle:turn:info:";
 
 // -------- Rules --------
 export const MAX_TIEBREAK_ATTEMPTS   = 50;

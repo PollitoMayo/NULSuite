@@ -6,6 +6,7 @@ import {
   TURN_ESCAPE_BUTTON_PREFIX,
   TURN_MOVE_SELECT_PREFIX,
   TURN_POST_BUTTON_PREFIX,
+  TURN_INFO_BUTTON_PREFIX,
 } from "../battle/constants.js";
 import {
   INIT_SIDE_BUTTON_PREFIX,
@@ -21,7 +22,7 @@ import {
   handleTurnEscapeButton,
   handleTurnPostButton,
 } from "../battle/turn-components.js";
-import { handleTurnMoveSelect } from "../battle/turn-attack.js";
+import { handleTurnMoveSelect, handleTurnInfoButton } from "../battle/turn-attack.js";
 
 const COMMAND_TIMEOUT_MS = 10_000;
 
@@ -49,6 +50,8 @@ export const event = {
           await handleTurnEscapeButton(interaction);
         } else if (id.startsWith(TURN_POST_BUTTON_PREFIX)) {
           await handleTurnPostButton(interaction);
+        } else if (id.startsWith(TURN_INFO_BUTTON_PREFIX)) {
+          await handleTurnInfoButton(interaction);
         }
         // Other button IDs are handled by per-command awaitMessageComponent collectors.
       } catch (error) {
