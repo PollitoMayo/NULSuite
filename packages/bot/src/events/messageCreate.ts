@@ -1,10 +1,11 @@
 import { Events, Message } from "discord.js";
 
 /**
- * Rollem-style dice listener. The message MUST start with a dice expression
- * (leading whitespace allowed) — expressions found mid-sentence are ignored.
+ * Rollem-style dice + calculator listener. The message MUST start with a
+ * valid expression (leading whitespace allowed) — hits mid-sentence are
+ * ignored.
  *
- * Grammar:  (<repeat>#)?(<count>)?d<sides>(<+|-|*|/><number>)*
+ * Dice grammar:  (<repeat>#)?(<count>)?d<sides>(<+|-|*|/><number>)*
  *   d20               → implicit 1d20
  *   1d20              → one 20-sided die
  *   3d6+2             → three 6-sided dice plus 2
@@ -12,6 +13,11 @@ import { Events, Message } from "discord.js";
  *   2d6/2             → integer division (truncated)
  *   4#1d20+5          → roll 1d20+5 four times, each on its own line
  *   4#d20             → same as 4#1d20
+ *
+ * Calculator grammar:  r(<expr>)(<+|-|*|/><number>)*
+ *   r(50-16)          → 34
+ *   r(1+14+4)*2       → 38
+ *   r(10/3)           → 3 (integer division)
  *
  * Operators apply left-to-right regardless of mathematical precedence — that
  * matches how dice bots like rollem evaluate modifier chains and keeps the
@@ -22,6 +28,7 @@ import { Events, Message } from "discord.js";
  */
 
 const DICE_RE = /\b(?:(\d{1,2})#)?(\d{1,3})?d(\d{1,5})((?:[+\-*/]\d{1,5})*)\b/gi;
+const CALC_RE = /\br\(\s*(\d{1,5}(?:\s*[+\-*/]\s*\d{1,5})+)\s*\)((?:[+\-*/]\d{1,5})*)/gi;
 
 const MAX_COUNT    = 100;
 const MAX_SIDES    = 1000;
@@ -34,18 +41,24 @@ type Op    = { op: OpSym; n: number };
 
 type Instance = { rolls: number[]; total: number };
 
-type Roll = {
+type DiceUnit = {
+  kind:       "dice";
   expression: string;
   repeat:     number;
   ops:        Op[];
   instances:  Instance[];
 };
 
-type Match = {
-  start: number;
-  end:   number;
-  roll:  Roll;
+type CalcUnit = {
+  kind:       "calc";
+  expression: string;
+  inner:      number;
+  ops:        Op[];
+  total:      number;
 };
+
+type Unit  = DiceUnit | CalcUnit;
+type Match = { start: number; end: number; unit: Unit };
 
 function rollOne(count: number, sides: number): number[] {
   const out: number[] = [];
@@ -53,7 +66,7 @@ function rollOne(count: number, sides: number): number[] {
   return out;
 }
 
-/** Parses the `(±|*|/)N...` tail into an op list, preserving order. */
+/** Parses a `(±|*|/)N...` tail into an op list, preserving order. */
 function parseOps(tail: string): Op[] {
   const ops: Op[] = [];
   for (const m of tail.matchAll(/([+\-*/])(\d+)/g)) {
@@ -76,15 +89,34 @@ function applyOps(start: number, ops: Op[]): number {
   return v;
 }
 
-function findRolls(text: string): Match[] {
-  const matches: Match[] = [];
-  const seenAt = new Set<number>();
+/** Evaluates an `N op N op N ...` inner expression left-to-right. Accepts
+ *  whitespace around operators. Returns null if any `/0` is encountered or
+ *  any operand exceeds `MAX_MODIFIER`. */
+function evalInner(expr: string): number | null {
+  const compact = expr.replace(/\s+/g, "");
+  const nums    = compact.split(/[+\-*/]/).map((s) => parseInt(s, 10));
+  const syms    = [...compact.matchAll(/[+\-*/]/g)].map((m) => m[0] as OpSym);
+  if (nums.some((n) => Math.abs(n) > MAX_MODIFIER)) return null;
 
+  let v = nums[0];
+  for (let i = 0; i < syms.length; i++) {
+    const op = syms[i];
+    const n  = nums[i + 1];
+    if (op === "/" && n === 0) return null;
+    switch (op) {
+      case "+": v += n; break;
+      case "-": v -= n; break;
+      case "*": v *= n; break;
+      case "/": v = Math.trunc(v / n); break;
+    }
+  }
+  return v;
+}
+
+function findDice(text: string): Match[] {
+  const matches: Match[] = [];
   for (const match of text.matchAll(DICE_RE)) {
-    if (matches.length >= MAX_MATCHES) break;
-    if (match.index === undefined)     continue;
-    if (seenAt.has(match.index))       continue;
-    seenAt.add(match.index);
+    if (match.index === undefined) continue;
 
     const repeat = match[1] ? parseInt(match[1], 10) : 1;
     const count  = match[2] ? parseInt(match[2], 10) : 1;
@@ -107,11 +139,55 @@ function findRolls(text: string): Match[] {
     matches.push({
       start: match.index,
       end:   match.index + match[0].length,
-      roll: { expression: match[0], repeat, ops, instances },
+      unit:  { kind: "dice", expression: match[0], repeat, ops, instances },
     });
   }
-
   return matches;
+}
+
+function findCalcs(text: string): Match[] {
+  const matches: Match[] = [];
+  for (const match of text.matchAll(CALC_RE)) {
+    if (match.index === undefined) continue;
+
+    const inner = evalInner(match[1]);
+    if (inner === null) continue;
+
+    const ops = parseOps(match[2] ?? "");
+    if (ops.some((o) => o.n > MAX_MODIFIER)) continue;
+    if (ops.some((o) => o.op === "/" && o.n === 0)) continue;
+
+    matches.push({
+      start: match.index,
+      end:   match.index + match[0].length,
+      unit:  {
+        kind: "calc",
+        expression: match[0],
+        inner, ops,
+        total: applyOps(inner, ops),
+      },
+    });
+  }
+  return matches;
+}
+
+/** Combines dice + calc matches, dedupes overlaps (keep whichever starts
+ *  first, break ties by longer), and caps at MAX_MATCHES. */
+function findUnits(text: string): Match[] {
+  const all = [...findDice(text), ...findCalcs(text)].sort((a, b) => {
+    if (a.start !== b.start) return a.start - b.start;
+    return (b.end - b.start) - (a.end - a.start);
+  });
+
+  const kept: Match[] = [];
+  let cursor = -1;
+  for (const m of all) {
+    if (m.start < cursor) continue; // overlaps a kept match
+    kept.push(m);
+    cursor = m.end;
+    if (kept.length >= MAX_MATCHES) break;
+  }
+  return kept;
 }
 
 function formatOps(ops: Op[]): string {
@@ -132,20 +208,28 @@ function formatInstance(inst: Instance, opsLabel: string): string {
   return `${rollsLabel}${opsLabel} = **${inst.total}**`;
 }
 
-function formatRoll(r: Roll): string {
-  const opsLabel = formatOps(r.ops);
-  if (r.repeat === 1) {
-    return `🎲 \`${r.expression}\` → ${formatInstance(r.instances[0], opsLabel)}`;
+function formatUnit(u: Unit): string {
+  if (u.kind === "calc") {
+    const opsLabel = formatOps(u.ops);
+    if (!u.ops.length) {
+      return `🧮 \`${u.expression}\` = **${u.total}**`;
+    }
+    return `🧮 \`${u.expression}\` → ${u.inner}${opsLabel} = **${u.total}**`;
+  }
+
+  const opsLabel = formatOps(u.ops);
+  if (u.repeat === 1) {
+    return `🎲 \`${u.expression}\` → ${formatInstance(u.instances[0], opsLabel)}`;
   }
   return [
-    `🎲 \`${r.expression}\``,
-    ...r.instances.map((inst) => `  → ${formatInstance(inst, opsLabel)}`),
+    `🎲 \`${u.expression}\``,
+    ...u.instances.map((inst) => `  → ${formatInstance(inst, opsLabel)}`),
   ].join("\n");
 }
 
-/** Removes every matched dice token from the original message content and
- *  returns the leftover text, trimmed and with runs of whitespace collapsed.
- *  Used to build the `> quoted content` line of the reply. */
+/** Removes every matched token from the original message content and returns
+ *  the leftover text, trimmed and with runs of whitespace collapsed. Used to
+ *  build the `> quoted content` line of the reply. */
 function extractContent(text: string, matches: Match[]): string {
   if (!matches.length) return "";
   let cursor = 0;
@@ -180,24 +264,24 @@ export const event = {
     if (!message.inGuild())   return;
     if (!message.content)     return;
 
-    const matches = findRolls(message.content);
+    const matches = findUnits(message.content);
     if (!matches.length) return;
 
-    // Require the first dice token to sit at the start of the message
-    // (leading whitespace allowed). Anything else is a mid-sentence hit
-    // and we don't reply.
+    // Require the first unit to sit at the start of the message (leading
+    // whitespace allowed). Anything else is a mid-sentence hit and we don't
+    // reply.
     const firstNonWs = message.content.search(/\S/);
     if (matches[0].start !== firstNonWs) return;
 
     const content = extractContent(message.content, matches);
-    const rollLines = matches.map((m) => formatRoll(m.roll)).join("\n");
+    const rollLines = matches.map((m) => formatUnit(m.unit)).join("\n");
     const reply = content ? `${toQuote(content)}\n${rollLines}` : rollLines;
 
     await message.reply({
       content: reply,
       allowedMentions: { parse: [], repliedUser: false },
     }).catch((err) => {
-      console.error("[Dice] Failed to reply to dice roll:", err);
+      console.error("[Dice] Failed to reply:", err);
     });
   },
 };
