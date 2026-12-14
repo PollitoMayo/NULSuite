@@ -257,6 +257,24 @@ export const economyReminders = pgTable(
   }),
 );
 
+// ──────────────────────────────────────────────────────────────────────────
+// /info command: configurable pool of messages (Discord markdown supported)
+// that /info and /nul info pick from at random. Scoped by guildId.
+// ──────────────────────────────────────────────────────────────────────────
+
+export const infoTexts = pgTable(
+  "info_texts",
+  {
+    id:        uuid("id").primaryKey().defaultRandom(),
+    guildId:   text("guild_id").notNull(),
+    text:      text("text").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+);
+
+export type InfoText    = typeof infoTexts.$inferSelect;
+export type NewInfoText = typeof infoTexts.$inferInsert;
+
 export type User                 = typeof users.$inferSelect;
 export type NewUser              = typeof users.$inferInsert;
 export type Item                 = typeof items.$inferSelect;

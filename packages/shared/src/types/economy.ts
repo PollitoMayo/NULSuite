@@ -98,3 +98,15 @@ export interface EconomyCommandBundleDto {
   successTexts:  EconomyCommandTextDto[];
   failTexts:     EconomyCommandTextDto[];
 }
+
+export interface InfoTextDto {
+  id:        string;
+  guildId:   string;
+  text:      string;
+  createdAt: string;
+}
+
+export interface InfoTextRequest {
+  guildId: string;
+  text:    string;
+}

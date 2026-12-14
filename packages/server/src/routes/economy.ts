@@ -6,6 +6,7 @@ import {
   inventory,
   economyCommands,
   economyCommandTexts,
+  infoTexts,
   type ApiResponse,
   type EconomyCommandBundleDto,
   type EconomyCommandConfigRequest,
@@ -14,6 +15,7 @@ import {
   type EconomyOutcome,
   type EconomyUserCreateRequest,
   type EconomyUserUpdateRequest,
+  type InfoTextRequest,
   type InventoryMutationRequest,
   type ItemDto,
   type ItemRequest,
@@ -291,4 +293,52 @@ export default async function economyRoutes(app: FastifyInstance) {
       return reply.send({ success: true } satisfies ApiResponse<void>);
     },
   );
+
+  // ──────── INFO TEXTS (/info pool) ────────
+
+  app.get<{ Querystring: { guildId?: string } }>("/info/texts", auth, async (req, reply) => {
+    const { guildId } = req.query;
+    if (!guildId) return reply.code(400).send({ success: false, error: "guildId is required" });
+    const rows = await db
+      .select()
+      .from(infoTexts)
+      .where(eq(infoTexts.guildId, guildId))
+      .orderBy(asc(infoTexts.createdAt));
+    return reply.send({ success: true, data: rows } satisfies ApiResponse<typeof rows>);
+  });
+
+  app.post("/info/texts", auth, async (req, reply) => {
+    const body = req.body as InfoTextRequest;
+    if (!body.guildId || !body.text || !body.text.trim()) {
+      return reply.code(400).send({ success: false, error: "guildId y text son obligatorios" });
+    }
+    const [row] = await db
+      .insert(infoTexts)
+      .values({ guildId: body.guildId, text: body.text })
+      .returning();
+    return reply.code(201).send({ success: true, data: row } satisfies ApiResponse<typeof row>);
+  });
+
+  app.put<{ Params: { id: string } }>("/info/texts/:id", auth, async (req, reply) => {
+    const body = req.body as { text?: string };
+    if (!body.text || !body.text.trim()) {
+      return reply.code(400).send({ success: false, error: "text es obligatorio" });
+    }
+    const [row] = await db
+      .update(infoTexts)
+      .set({ text: body.text })
+      .where(eq(infoTexts.id, req.params.id))
+      .returning();
+    if (!row) return reply.code(404).send({ success: false, error: "Texto no encontrado" });
+    return reply.send({ success: true, data: row } satisfies ApiResponse<typeof row>);
+  });
+
+  app.delete<{ Params: { id: string } }>("/info/texts/:id", auth, async (req, reply) => {
+    const result = await db
+      .delete(infoTexts)
+      .where(eq(infoTexts.id, req.params.id))
+      .returning({ id: infoTexts.id });
+    if (!result.length) return reply.code(404).send({ success: false, error: "Texto no encontrado" });
+    return reply.send({ success: true } satisfies ApiResponse<void>);
+  });
 }

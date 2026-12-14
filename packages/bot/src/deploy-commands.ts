@@ -4,9 +4,15 @@ import { REST, Routes, SlashCommandBuilder } from "discord.js";
 import {
   isCommandGroup,
   isContextMenuCommand,
+  isTopLevelCommand,
   type CommandModule,
 } from "./types/Command.js";
-import { BATTLES_ENABLED, BATTLE_COMMAND_FILES } from "./config.js";
+import {
+  BATTLES_ENABLED,
+  BATTLE_COMMAND_FILES,
+  LEGACY_COMMANDS_ENABLED,
+  LEGACY_COMMAND_FILES,
+} from "./config.js";
 
 const token = process.env.DISCORD_TOKEN!;
 const clientId = process.env.CLIENT_ID!;
@@ -27,6 +33,7 @@ if (!token || !clientId) {
   const commandFiles = readdirSync(commandsPath).filter((f) => f.endsWith(ext));
 
   const contextMenuDefs: object[] = [];
+  const topLevelDefs:    object[] = [];
   let totalSubcommands = 0;
 
   for (const file of commandFiles) {
@@ -34,33 +41,45 @@ if (!token || !clientId) {
       console.log(`[Deploy] Skipping ${file}: BATALLAS_HABILITADAS is off`);
       continue;
     }
+    if (!LEGACY_COMMANDS_ENABLED && LEGACY_COMMAND_FILES.has(file)) {
+      console.log(`[Deploy] Skipping ${file}: COMANDOS_LEGACY_HABILITADOS is off`);
+      continue;
+    }
     const mod = await import(join(commandsPath, file));
-    const entry = (mod.command ?? mod.commandGroup ?? mod.contextMenuCommand) as CommandModule | undefined;
-    if (!entry?.data) continue;
+    // A module may export any subset of these — e.g. info.ts exports both
+    // `command` (subcommand of /nul) and `topLevelCommand` (stand-alone /info).
+    const entries = [mod.command, mod.commandGroup, mod.contextMenuCommand, mod.topLevelCommand]
+      .filter((e): e is CommandModule => !!e?.data);
+    if (!entries.length) continue;
 
-    if (isCommandGroup(entry)) {
-      nulCommand.addSubcommandGroup(entry.data);
-      const names = Object.keys(entry.subcommands);
-      totalSubcommands += names.length;
-      console.log(`[Deploy] Added group: /nul ${entry.data.name} (${names.join(", ")})`);
-    } else if (isContextMenuCommand(entry)) {
-      contextMenuDefs.push(entry.data.toJSON());
-      console.log(`[Deploy] Added context menu command: ${entry.data.name}`);
-    } else {
-      nulCommand.addSubcommand(entry.data);
-      totalSubcommands += 1;
-      console.log(`[Deploy] Added subcommand: /nul ${entry.data.name}`);
+    for (const entry of entries) {
+      if (isCommandGroup(entry)) {
+        nulCommand.addSubcommandGroup(entry.data);
+        const names = Object.keys(entry.subcommands);
+        totalSubcommands += names.length;
+        console.log(`[Deploy] Added group: /nul ${entry.data.name} (${names.join(", ")})`);
+      } else if (isContextMenuCommand(entry)) {
+        contextMenuDefs.push(entry.data.toJSON());
+        console.log(`[Deploy] Added context menu command: ${entry.data.name}`);
+      } else if (isTopLevelCommand(entry)) {
+        topLevelDefs.push(entry.data.toJSON());
+        console.log(`[Deploy] Added top-level command: /${entry.data.name}`);
+      } else {
+        nulCommand.addSubcommand(entry.data);
+        totalSubcommands += 1;
+        console.log(`[Deploy] Added subcommand: /nul ${entry.data.name}`);
+      }
     }
   }
 
-  const body = [nulCommand.toJSON(), ...contextMenuDefs];
+  const body = [nulCommand.toJSON(), ...contextMenuDefs, ...topLevelDefs];
   const rest = new REST().setToken(token);
 
   if (isDev && guildId) {
     await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body });
-    console.log(`[Deploy] Registered /nul (${totalSubcommands} subcommand(s)) + ${contextMenuDefs.length} context menu command(s) (DEV) in guild ${guildId}`);
+    console.log(`[Deploy] Registered /nul (${totalSubcommands} subcommand(s)) + ${contextMenuDefs.length} context menu + ${topLevelDefs.length} top-level command(s) (DEV) in guild ${guildId}`);
   } else {
     await rest.put(Routes.applicationCommands(clientId), { body });
-    console.log(`[Deploy] Registered /nul (${totalSubcommands} subcommand(s)) + ${contextMenuDefs.length} context menu command(s) (PROD)`);
+    console.log(`[Deploy] Registered /nul (${totalSubcommands} subcommand(s)) + ${contextMenuDefs.length} context menu + ${topLevelDefs.length} top-level command(s) (PROD)`);
   }
 })();

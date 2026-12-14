@@ -36,6 +36,13 @@
       "when": 1797187840271,
       "tag": "0004_mean_juggernaut",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797710400000,
+      "tag": "0005_info_texts",
+      "breakpoints": true
     }
   ]
 }

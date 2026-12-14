@@ -20,24 +20,24 @@ type View =
   | { page: "archetypes" }
   | { page: "items" }
   | { page: "economy-user-inventory"; user: User }
-  | { page: "economy-commands" }
+  | { page: "bell" }
   | { page: "settings" }
   | { page: "user-characters"; user: User };
 
 const NAV = [
+  { id: "bell",              label: "B.E.L.L",     icon: "🤖" },
   { id: "users",             label: "Usuarios",    icon: "👥" },
   { id: "characters",        label: "Personajes",  icon: "⚔️" },
   { id: "abilities",         label: "Habilidades", icon: "⚡" },
   { id: "moves",             label: "Movimientos", icon: "🥊" },
   { id: "archetypes",        label: "Arquetipos",  icon: "🛡️" },
   { id: "items",             label: "Items",       icon: "💰" },
-  { id: "economy-commands",  label: "Economía",    icon: "🏦" },
   { id: "settings",          label: "Ajustes",     icon: "🔧" },
 ] as const;
 
 export default function App() {
   const [authed, setAuthed]     = useState(!!getToken());
-  const [view, setView]         = useState<View>({ page: "users" });
+  const [view, setView]         = useState<View>({ page: "bell" });
   const [appVersion, setAppVersion] = useState("");
 
   useEffect(() => {
@@ -60,7 +60,7 @@ export default function App() {
     if (view.page === "economy-user-inventory") {
       return <EconomyUserInventory user={view.user} onBack={() => setView({ page: "users" })} />;
     }
-    if (view.page === "economy-commands")   return <EconomyCommands />;
+    if (view.page === "bell")               return <EconomyCommands />;
     if (view.page === "settings")           return <Settings />;
     if (view.page === "user-characters") {
       return (
@@ -121,4 +121,3 @@ export default function App() {
     </div>
   );
 }
-

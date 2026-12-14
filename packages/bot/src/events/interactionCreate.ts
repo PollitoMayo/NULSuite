@@ -1,4 +1,4 @@
-import { Events, Interaction, MessageFlags } from "discord.js";
+import { ChatInputCommandInteraction, Events, Interaction, MessageFlags } from "discord.js";
 import { ExtendedClient } from "../types/ExtendedClient.js";
 import { REMIND_BUTTON_PREFIX, handleRemindButton } from "../services/reminders.js";
 import { LEADERBOARD_BUTTON_PREFIX, handleLeaderboardButton } from "../commands/leaderboard.js";
@@ -102,14 +102,27 @@ export const event = {
     }
 
     if (!interaction.isChatInputCommand()) return;
-    if (interaction.commandName !== "nul") return;
 
-    const group = interaction.options.getSubcommandGroup(false);
-    const subcommand = interaction.options.getSubcommand();
-    const command = client.commands.get(lookupKey(group, subcommand));
-    if (!command) {
-      console.warn(`[Commands] Unknown subcommand: /nul ${group ?? ""} ${subcommand}`);
-      return;
+    let command: { execute: (i: ChatInputCommandInteraction) => Promise<void> } | undefined;
+    let label: string;
+
+    if (interaction.commandName === "nul") {
+      const group = interaction.options.getSubcommandGroup(false);
+      const subcommandOrNull = interaction.options.getSubcommand(false);
+      if (!subcommandOrNull) {
+        console.warn(`[Commands] /nul invoked without a subcommand`);
+        return;
+      }
+      command = client.commands.get(lookupKey(group, subcommandOrNull));
+      label = `/nul ${group ?? ""} ${subcommandOrNull}`;
+      if (!command) {
+        console.warn(`[Commands] Unknown subcommand: ${label}`);
+        return;
+      }
+    } else {
+      command = client.topLevelCommands.get(interaction.commandName);
+      label = `/${interaction.commandName}`;
+      if (!command) return;
     }
 
     const deferTimer = setTimeout(async () => {
@@ -125,7 +138,7 @@ export const event = {
     try {
       await Promise.race([command.execute(interaction), timeout]);
     } catch (error) {
-      console.error(`[Commands] Error in /nul ${group ?? ""} ${subcommand}:`, error);
+      console.error(`[Commands] Error in ${label}:`, error);
       const content =
         error instanceof Error && error.message === "Command timed out"
           ? "This command took too long to respond."

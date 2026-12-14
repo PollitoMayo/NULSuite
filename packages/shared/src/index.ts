@@ -11,3 +11,4 @@ export * from "./rpg/move.js";
 export * from "./rpg/archetype.js";
 export * from "./rpg/super-class.js";
 export * from "./db/schema.js";
+export * from "./db/info-defaults.js";
