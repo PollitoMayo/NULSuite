@@ -551,20 +551,15 @@ function renderDeleteFromRecord(rec: DeleteRecord): string {
   return renderDelete(rec.id, new Date(rec.deletedTs));
 }
 
-async function hydrateOne(jsonlPath: string): Promise<boolean> {
-  const mdPath = jsonlPath.replace(/\.jsonl$/, ".md");
-  try {
-    await fs.access(mdPath);
-    return false;
-  } catch {
-    /* generate */
-  }
-
+async function buildMdFromJsonl(
+  jsonlPath: string,
+  starterBlock?: string,
+): Promise<string | null> {
   let raw: string;
   try {
     raw = await fs.readFile(jsonlPath, "utf8");
   } catch {
-    return false;
+    return null;
   }
   const records: JsonlRecord[] = [];
   for (const l of raw.split("\n")) {
@@ -582,7 +577,7 @@ async function hydrateOne(jsonlPath: string): Promise<boolean> {
       r !== null &&
       (r as { type?: unknown }).type === "create",
   );
-  if (!firstCreate) return false;
+  if (!firstCreate) return null;
 
   let lastMessageId: string | null = null;
   let lastMessageTs: string | null = null;
@@ -610,6 +605,7 @@ async function hydrateOne(jsonlPath: string): Promise<boolean> {
       locked: null,
     }),
   );
+  if (starterBlock) parts.push(starterBlock);
   for (const r of records) {
     const t = (r as { type?: unknown }).type;
     if (t === "create") parts.push(renderCreateFromRecord(r as CreateRecord));
@@ -617,8 +613,67 @@ async function hydrateOne(jsonlPath: string): Promise<boolean> {
     else if (t === "delete") parts.push(renderDeleteFromRecord(r as DeleteRecord));
   }
 
-  await fs.writeFile(mdPath, parts.join(""), "utf8");
+  return parts.join("");
+}
+
+async function hydrateOne(jsonlPath: string): Promise<boolean> {
+  const mdPath = jsonlPath.replace(/\.jsonl$/, ".md");
+  try {
+    await fs.access(mdPath);
+    return false;
+  } catch {
+    /* generate */
+  }
+  const content = await buildMdFromJsonl(jsonlPath);
+  if (content === null) return false;
+  await fs.writeFile(mdPath, content, "utf8");
   return true;
+}
+
+/** Destructive regeneration used by the backfill flow after a JSONL rewrite.
+ *  Always overwrites the `.md`. If `starterBlock` is supplied, it's injected
+ *  between the H1 title and the chronological records, and the frontmatter is
+ *  marked with `starterAdded: true` so later listeners don't double-add. */
+export async function regenerateMdFromJsonl(
+  jsonlPath: string,
+  starterBlock?: string,
+): Promise<boolean> {
+  const content = await buildMdFromJsonl(jsonlPath, starterBlock);
+  if (content === null) return false;
+  const mdPath = jsonlPath.replace(/\.jsonl$/, ".md");
+  await fs.writeFile(mdPath, content, "utf8");
+  if (starterBlock) {
+    await updateFrontmatterFields(mdPath, { starterAdded: "true" });
+  }
+  return true;
+}
+
+/** Fetches and renders the thread starter block without touching the file.
+ *  Used by the backfill flow so it can regenerate the MD in one pass. */
+export async function renderThreadStarter(
+  thread: ThreadChannel,
+): Promise<string | null> {
+  const starter = await thread.fetchStarterMessage().catch(() => null);
+  if (!starter) return null;
+  const parentName = thread.parent?.name ?? "";
+  const label =
+    `> 📍 *Mensaje inicial del hilo` +
+    (parentName ? ` (desde #${parentName})` : "") +
+    `*\n\n`;
+  const rendered = renderCreate({
+    id: starter.id,
+    ts: starter.createdAt,
+    nickname: starter.member?.nickname ?? null,
+    globalName: starter.author.globalName ?? null,
+    username: starter.author.username,
+    content: starter.content ?? "",
+    replyTo: starter.reference?.messageId ?? null,
+    attachments: [...starter.attachments.values()].map((a) => ({
+      name: a.name ?? null,
+      contentType: a.contentType ?? null,
+    })),
+  });
+  return label + rendered + "---\n\n";
 }
 
 async function walkJsonl(root: string): Promise<string[]> {

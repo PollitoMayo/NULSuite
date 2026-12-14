@@ -11,13 +11,11 @@ import {
 } from "discord.js";
 import { ROL_CHANNEL_IDS, ROL_EXPORT_ENABLED } from "../config.js";
 import {
-  appendMessage,
-  ensureChannelFiles,
-  ensureThreadFiles,
   isAllowedChannel,
   isExportRootEmpty,
+  rewriteJsonlWithMerge,
 } from "./rolExport.js";
-import { ensureThreadStarterMd } from "./mdExport.js";
+import { regenerateMdFromJsonl, renderThreadStarter } from "./mdExport.js";
 
 type AnyThreadParent = TextChannel | NewsChannel | ForumChannel;
 
@@ -101,8 +99,6 @@ async function gatherThreads(parent: AnyThreadParent): Promise<ThreadChannel[]> 
 
 async function backfillThread(thread: ThreadChannel): Promise<boolean> {
   if (!isAllowedChannel(thread)) return false;
-  await ensureThreadFiles(thread);
-  await ensureThreadStarterMd(thread);
   let messages: Message[];
   try {
     messages = await fetchAllMessages(thread);
@@ -113,7 +109,11 @@ async function backfillThread(thread: ThreadChannel): Promise<boolean> {
     );
     return false;
   }
-  for (const m of messages) await appendMessage(m);
+  const path = await rewriteJsonlWithMerge(thread, messages);
+  if (path) {
+    const starterBlock = (await renderThreadStarter(thread)) ?? undefined;
+    await regenerateMdFromJsonl(path, starterBlock);
+  }
   console.log(
     `[RolBackfill]   thread "${thread.name}": ${messages.length} msgs`,
   );
@@ -126,10 +126,10 @@ async function backfillChannel(channel: AnyThreadParent): Promise<number> {
 
   if (!isForum) {
     const textCh = channel as TextChannel | NewsChannel;
-    await ensureChannelFiles(textCh);
     try {
       const messages = await fetchAllMessages(textCh);
-      for (const m of messages) await appendMessage(m);
+      const path = await rewriteJsonlWithMerge(textCh, messages);
+      if (path) await regenerateMdFromJsonl(path);
       console.log(
         `[RolBackfill]   channel body: ${messages.length} msgs`,
       );

@@ -52,10 +52,13 @@ async function ensureFile(path: string): Promise<void> {
   }
 }
 
-function formatMessageJsonl(message: Message): string {
+/** Plain-object version of a `create` record. Exposed so the backfill
+ *  merge/rewrite path can emit the same shape without going through the
+ *  stringify pipeline. */
+export function buildCreateRecord(message: Message): Record<string, unknown> {
   const ctx = resolveContext(message.channel as AnyChannel);
-  const obj = {
-    type: "create" as const,
+  return {
+    type: "create",
     id: message.id,
     ts: message.createdAt.toISOString(),
     editedTs: message.editedAt?.toISOString() ?? null,
@@ -87,7 +90,66 @@ function formatMessageJsonl(message: Message): string {
       name: s.name,
     })),
   };
-  return JSON.stringify(obj) + "\n";
+}
+
+function formatMessageJsonl(message: Message): string {
+  return JSON.stringify(buildCreateRecord(message)) + "\n";
+}
+
+/** Returns the absolute JSONL path for a channel/thread. */
+export function jsonlPathFor(channel: AnyChannel): string | null {
+  return filePathFor(channel);
+}
+
+function sortKey(r: Record<string, unknown>): number {
+  if (r.type === "create" && typeof r.ts === "string") return Date.parse(r.ts);
+  if (r.type === "edit" && typeof r.editedTs === "string")
+    return Date.parse(r.editedTs);
+  if (r.type === "delete" && typeof r.deletedTs === "string")
+    return Date.parse(r.deletedTs);
+  return 0;
+}
+
+/** Destructive merge for the backfill path. Reads the existing JSONL,
+ *  discards its create records, keeps every edit/delete, adds the fetched
+ *  Discord messages as fresh creates, sorts by chronological event time,
+ *  and rewrites the file atomically. Oldest → newest, no duplicates. */
+export async function rewriteJsonlWithMerge(
+  channel: AnyChannel,
+  fetched: Message[],
+): Promise<string | null> {
+  const path = filePathFor(channel);
+  if (!path) return null;
+
+  const preserved: Record<string, unknown>[] = [];
+  try {
+    const raw = await fs.readFile(path, "utf8");
+    for (const line of raw.split("\n")) {
+      if (!line.trim()) continue;
+      try {
+        const rec = JSON.parse(line) as Record<string, unknown>;
+        if (rec.type === "edit" || rec.type === "delete") preserved.push(rec);
+      } catch {
+        /* skip malformed line */
+      }
+    }
+  } catch {
+    /* file doesn't exist yet — fine, we're starting from scratch */
+  }
+
+  const creates = fetched.map((m) => buildCreateRecord(m));
+  const all = [...creates, ...preserved].sort(
+    (a, b) => sortKey(a) - sortKey(b),
+  );
+
+  const content = all.map((r) => JSON.stringify(r) + "\n").join("");
+
+  await withLock(path, async () => {
+    await fs.mkdir(dirname(path), { recursive: true });
+    await fs.writeFile(path, content, "utf8");
+  });
+
+  return path;
 }
 
 /** Creates the channel directory and its `_channel.jsonl` + `.md`. */

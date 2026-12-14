@@ -67,6 +67,7 @@ services:
       PUID: "0"
       PGID: "0"
       STGUIADDRESS: "0.0.0.0:8384"
+      STNOBROWSER: "1"
     ports:
       - "8384:8384"        # web UI
       - "22000:22000/tcp"  # sync protocol (TCP)
