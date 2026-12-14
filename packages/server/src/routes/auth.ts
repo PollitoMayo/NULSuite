@@ -13,7 +13,7 @@ export default async function authRoutes(app: FastifyInstance) {
     );
 
     if (!user) {
-      return reply.code(401).send({ success: false, error: "Invalid credentials" });
+      return reply.code(401).send({ success: false, error: "Credenciales inválidas" });
     }
 
     const token = app.jwt.sign({ username }, { expiresIn: "7d" });

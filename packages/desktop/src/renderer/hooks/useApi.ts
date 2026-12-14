@@ -44,11 +44,11 @@ export function useApi<T>() {
       if (res.success && res.data !== undefined) {
         setData(res.data);
       } else {
-        setError(res.error ?? "Unknown error");
+        setError(res.error ?? "Error desconocido");
       }
       return res;
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Network error";
+      const msg = e instanceof Error ? e.message : "Error de red";
       setError(msg);
     } finally {
       setLoading(false);

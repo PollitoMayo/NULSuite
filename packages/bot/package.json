@@ -4,15 +4,22 @@
   "main": "dist/index.js",
   "scripts": {
     "dev": "tsx watch --env-file .env.dev src/index.ts",
+    "qa": "tsx watch --env-file .env.qa src/index.ts",
+    "prod": "tsx watch --env-file .env.prod src/index.ts",
     "build": "node scripts/build.mjs",
     "start": "node --env-file .env.prod dist/index.js",
     "deploy:commands": "tsx --env-file .env.dev src/deploy-commands.ts",
+    "deploy:commands:qa": "tsx --env-file .env.qa src/deploy-commands.ts",
     "deploy:commands:prod": "tsx --env-file .env.prod src/deploy-commands.ts",
     "clear:commands": "tsx --env-file .env.dev src/clear-commands.ts",
+    "clear:commands:qa": "tsx --env-file .env.qa src/clear-commands.ts",
     "clear:commands:prod": "tsx --env-file .env.prod src/clear-commands.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file .env.dev src/db/migrate.ts",
+    "db:migrate:qa": "tsx --env-file .env.qa src/db/migrate.ts",
+    "db:migrate:prod": "tsx --env-file .env.prod src/db/migrate.ts",
     "db:seed:info": "tsx --env-file .env.dev src/db/seed-info.ts",
+    "db:seed:info:qa": "tsx --env-file .env.qa src/db/seed-info.ts",
     "db:seed:info:prod": "tsx --env-file .env.prod src/db/seed-info.ts"
   },
   "dependencies": {

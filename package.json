@@ -3,6 +3,8 @@
   "private": true,
   "scripts": {
     "dev:bot": "pnpm --filter @nul/bot dev",
+    "qa:bot": "pnpm --filter @nul/bot qa",
+    "prod:bot": "pnpm --filter @nul/bot prod",
     "dev:server": "pnpm --filter @nul/server dev",
     "dev:desktop": "pnpm --filter @nul/desktop dev",
     "preview:desktop": "pnpm --filter @nul/shared build && pnpm --filter @nul/desktop build && pnpm --filter @nul/desktop preview",

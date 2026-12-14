@@ -77,7 +77,7 @@ export const event = {
         await command.execute(interaction);
       } catch (error) {
         console.error(`[ContextMenu] Error in ${interaction.commandName}:`, error);
-        const content = "There was an error executing this command.";
+        const content = "Hubo un error al ejecutar el comando.";
         if (interaction.replied || interaction.deferred) {
           await interaction.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => null);
         } else {
@@ -141,8 +141,8 @@ export const event = {
       console.error(`[Commands] Error in ${label}:`, error);
       const content =
         error instanceof Error && error.message === "Command timed out"
-          ? "This command took too long to respond."
-          : "There was an error executing this command.";
+          ? "El comando tardó demasiado en responder."
+          : "Hubo un error al ejecutar el comando.";
       if (interaction.replied || interaction.deferred) {
         await interaction.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => null);
       } else {

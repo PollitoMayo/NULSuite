@@ -36,7 +36,7 @@ export default async function sheetsRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const rowIndex = parseInt(req.query.rowIndex, 10);
       if (isNaN(rowIndex)) {
-        return reply.code(400).send({ success: false, error: "Invalid rowIndex" });
+        return reply.code(400).send({ success: false, error: "rowIndex inválido" });
       }
       await sheetsService.deleteRow(req.params.sheetName, rowIndex);
       return reply.send({ success: true });
