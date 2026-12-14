@@ -1,5 +1,26 @@
 export const BATTLES_ENABLED = process.env.BATALLAS_HABILITADAS === "TRUE";
 
+/** Base path where the ROL export writes its JSONL files. Inside the prod
+ *  container this maps to the `nul-rol` Docker volume mount; override via
+ *  env for local dev (e.g. `ROL_EXPORT_PATH=./rol-dev`). */
+export const ROL_EXPORT_PATH = process.env.ROL_EXPORT_PATH?.trim() || "/data/rol";
+
+/** Discord channel IDs (CSV) that get exported. Channels outside this list
+ *  — and their threads — are ignored by both backfill and live listeners. */
+export const ROL_CHANNEL_IDS = new Set(
+  (process.env.ROL_CHANNEL_IDS ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean),
+);
+
+export const ROL_EXPORT_ENABLED = ROL_CHANNEL_IDS.size > 0;
+
+/** IANA timezone for the human-readable timestamps written to Markdown.
+ *  Defaults to Chile; override with `ROL_EXPORT_TZ=America/New_York` etc. */
+export const ROL_EXPORT_TZ =
+  process.env.ROL_EXPORT_TZ?.trim() || "America/Santiago";
+
 export const BATTLE_COMMAND_FILES = new Set([
   "batalla.ts",
   "batalla.js",

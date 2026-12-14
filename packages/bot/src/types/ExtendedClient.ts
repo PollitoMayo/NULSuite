@@ -1,4 +1,4 @@
-import { Client, Collection, GatewayIntentBits } from "discord.js";
+import { Client, Collection, GatewayIntentBits, Partials } from "discord.js";
 import { Command, ContextMenuCommand, TopLevelCommand } from "./Command.js";
 
 export class ExtendedClient extends Client {
@@ -14,6 +14,9 @@ export class ExtendedClient extends Client {
         GatewayIntentBits.MessageContent,
         GatewayIntentBits.GuildMembers, // privileged — enable in Discord Developer Portal
       ],
+      // Required so MessageUpdate/MessageDelete fire for messages not in
+      // the local cache (every historical message qualifies).
+      partials: [Partials.Message, Partials.Channel],
     });
   }
 }

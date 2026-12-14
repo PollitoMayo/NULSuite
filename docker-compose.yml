@@ -51,6 +51,32 @@ services:
       SERVER_URL: http://server:3000
       DATABASE_URL: postgresql://${POSTGRES_USER:-nul}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-nul}
       SENTRY_DSN: ${BOT_SENTRY_DSN}
+      ROL_CHANNEL_IDS: ${ROL_CHANNEL_IDS}
+    volumes:
+      - nul-rol:/data/rol
+
+  # Exposes the rol export dataset to the LAN so an Obsidian vault on the
+  # user's Mac can keep itself in sync. Web UI on 8384; pair devices from
+  # there using each side's device id. Keep ST_GUI_USER / ST_GUI_PASSWORD
+  # set — the UI is reachable on the local network.
+  syncthing:
+    image: syncthing/syncthing:latest
+    hostname: nul-syncthing
+    restart: unless-stopped
+    environment:
+      PUID: "0"
+      PGID: "0"
+      STGUIADDRESS: "0.0.0.0:8384"
+    ports:
+      - "8384:8384"        # web UI
+      - "22000:22000/tcp"  # sync protocol (TCP)
+      - "22000:22000/udp"  # sync protocol (QUIC)
+      - "21027:21027/udp"  # local discovery
+    volumes:
+      - nul-syncthing:/var/syncthing/config
+      - nul-rol:/var/syncthing/folders/rol
 
 volumes:
   nul-db:
+  nul-rol:
+  nul-syncthing:

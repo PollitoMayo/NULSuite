@@ -1,4 +1,6 @@
 import { Client, Events } from "discord.js";
+import { runBackfillIfEmpty } from "../services/rolBackfill.js";
+import { hydrateMdFromJsonl } from "../services/mdExport.js";
 
 export const event = {
   name: Events.ClientReady,
@@ -9,5 +11,14 @@ export const event = {
       `[Bot] Online as ${client.user?.tag}\n` +
       `[Bot] Active in ${client.guilds.cache.size} server(s):\n${guilds}`
     );
+
+    // Fire-and-forget: keep the ready handler non-blocking so the bot stays
+    // responsive while historical fetch / MD hydration run.
+    (async () => {
+      await runBackfillIfEmpty(client);
+      await hydrateMdFromJsonl();
+    })().catch((err) => {
+      console.error("[RolExport] Startup pipeline failed:", err);
+    });
   },
 };
