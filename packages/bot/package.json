@@ -1,6 +1,6 @@
 {
   "name": "@nul/bot",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "main": "dist/index.js",
   "scripts": {
     "dev": "tsx watch --env-file .env.dev src/index.ts",
@@ -22,7 +22,10 @@
     "db:seed:info:qa": "tsx --env-file .env.qa src/db/seed-info.ts",
     "db:seed:info:prod": "tsx --env-file .env.prod src/db/seed-info.ts",
     "backfill:channel": "node dist/scripts/backfill-channel.js",
-    "backfill:channel:dev": "tsx --env-file .env.dev src/scripts/backfill-channel.ts"
+    "backfill:channel:dev": "tsx --env-file .env.dev src/scripts/backfill-channel.ts",
+    "dataset:reset": "tsx --env-file .env.dev src/scripts/reset-dataset.ts",
+    "dataset:reset:qa": "tsx --env-file .env.qa src/scripts/reset-dataset.ts",
+    "dataset:reset:prod": "node dist/scripts/reset-dataset.js"
   },
   "dependencies": {
     "@nul/shared": "workspace:*",
