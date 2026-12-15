@@ -1,5 +1,6 @@
 import { Client, Events } from "discord.js";
 import { runBackfillIfEmpty } from "../services/rolBackfill.js";
+import { migrateLegacyJsonl } from "../services/rolExport.js";
 import { hydrateMdFromJsonl } from "../services/mdExport.js";
 
 export const event = {
@@ -13,8 +14,9 @@ export const event = {
     );
 
     // Fire-and-forget: keep the ready handler non-blocking so the bot stays
-    // responsive while historical fetch / MD hydration run.
+    // responsive while migration / historical fetch / MD hydration run.
     (async () => {
+      await migrateLegacyJsonl();
       await runBackfillIfEmpty(client);
       await hydrateMdFromJsonl();
     })().catch((err) => {

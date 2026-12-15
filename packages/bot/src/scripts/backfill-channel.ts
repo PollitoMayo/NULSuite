@@ -1,7 +1,7 @@
 /**
  * Ad-hoc backfill for a single Discord channel. Intended to be run from
- * Portainer's container console when ROL_CHANNEL_IDS gains a new entry and
- * you need to pull its historic messages without wiping the volume.
+ * Portainer's container console when you want to snapshot a channel's
+ * history without touching the live-listener whitelist (ROL_CHANNEL_IDS).
  *
  * Usage (inside the bot container):
  *   node packages/bot/dist/scripts/backfill-channel.js <channelId>
@@ -13,11 +13,15 @@
  * same DISCORD_TOKEN as the running bot. If the main bot container is up
  * at the same time, Discord will drop one of the two sessions. Stop the
  * bot service in Portainer first, run this script, then start it again.
+ *
+ * NOTE: the backfilled channel does NOT need to be in ROL_CHANNEL_IDS.
+ * The script backfills any channel the bot can see. If the channel isn't
+ * in the whitelist, the live listener won't capture NEW messages after
+ * this snapshot — only the historical snapshot gets written.
  */
 
 import { Client, Events, GatewayIntentBits } from "discord.js";
 import { backfillOneChannel } from "../services/rolBackfill.js";
-import { ROL_CHANNEL_IDS, ROL_EXPORT_ENABLED } from "../config.js";
 
 async function main() {
   const channelId = process.argv[2]?.trim();
@@ -25,22 +29,6 @@ async function main() {
     console.error(
       "Usage: node backfill-channel.js <channelId>\n" +
         "Example: node backfill-channel.js 1234567890123456789",
-    );
-    process.exit(1);
-  }
-
-  if (!ROL_EXPORT_ENABLED) {
-    console.error(
-      "[Backfill] ROL_CHANNEL_IDS is empty — export is disabled. " +
-        "Add the channel id to the env var and retry.",
-    );
-    process.exit(1);
-  }
-
-  if (!ROL_CHANNEL_IDS.has(channelId)) {
-    console.error(
-      `[Backfill] Channel ${channelId} is not in ROL_CHANNEL_IDS ` +
-        `(${[...ROL_CHANNEL_IDS].join(", ")}). Add it first, then retry.`,
     );
     process.exit(1);
   }

@@ -15,7 +15,7 @@ import {
   isExportRootEmpty,
   rewriteJsonlWithMerge,
 } from "./rolExport.js";
-import { regenerateMdFromJsonl, renderThreadStarter } from "./mdExport.js";
+import { regenerateMdFromJsonl } from "./mdExport.js";
 
 type AnyThreadParent = TextChannel | NewsChannel | ForumChannel;
 
@@ -97,8 +97,11 @@ async function gatherThreads(parent: AnyThreadParent): Promise<ThreadChannel[]> 
   });
 }
 
-async function backfillThread(thread: ThreadChannel): Promise<boolean> {
-  if (!isAllowedChannel(thread)) return false;
+async function backfillThread(
+  thread: ThreadChannel,
+  force = false,
+): Promise<boolean> {
+  if (!force && !isAllowedChannel(thread)) return false;
   let messages: Message[];
   try {
     messages = await fetchAllMessages(thread);
@@ -109,18 +112,20 @@ async function backfillThread(thread: ThreadChannel): Promise<boolean> {
     );
     return false;
   }
-  const path = await rewriteJsonlWithMerge(thread, messages);
-  if (path) {
-    const starterBlock = (await renderThreadStarter(thread)) ?? undefined;
-    await regenerateMdFromJsonl(path, starterBlock);
-  }
+  const starter = await thread.fetchStarterMessage().catch(() => null);
+  const path = await rewriteJsonlWithMerge(thread, messages, starter);
+  if (path) await regenerateMdFromJsonl(path);
   console.log(
-    `[RolBackfill]   thread "${thread.name}": ${messages.length} msgs`,
+    `[RolBackfill]   thread "${thread.name}": ${messages.length} msgs` +
+      (starter ? " (+ starter)" : ""),
   );
   return true;
 }
 
-async function backfillChannel(channel: AnyThreadParent): Promise<number> {
+async function backfillChannel(
+  channel: AnyThreadParent,
+  force = false,
+): Promise<number> {
   const isForum = channel.type === ChannelType.GuildForum;
   console.log(`[RolBackfill] Channel "${channel.name}" (forum=${isForum})`);
 
@@ -144,7 +149,7 @@ async function backfillChannel(channel: AnyThreadParent): Promise<number> {
   const threads = await gatherThreads(channel);
   let kept = 0;
   for (const thread of threads) {
-    if (await backfillThread(thread)) kept += 1;
+    if (await backfillThread(thread, force)) kept += 1;
   }
   console.log(
     `[RolBackfill]   ${kept}/${threads.length} thread(s) exported`,
@@ -218,19 +223,14 @@ export type ChannelBackfillStats = {
   elapsedMs: number;
 };
 
-/** Backfills a single whitelisted channel by ID, regardless of whether the
- *  dataset is empty. Intended for ad-hoc re-sync from the CLI script when a
- *  new channel has been added to ROL_CHANNEL_IDS. */
+/** Backfills a single channel by ID, regardless of whether it's in the
+ *  live-listener whitelist. The CLI invokes this; the whitelist is only
+ *  used by the startup auto-backfill. Throws if the channel isn't in the
+ *  guild or isn't a backfillable type. */
 export async function backfillOneChannel(
   guild: Guild,
   channelId: string,
 ): Promise<ChannelBackfillStats> {
-  if (!ROL_CHANNEL_IDS.has(channelId)) {
-    throw new Error(
-      `Channel ${channelId} is not in ROL_CHANNEL_IDS — add it to the env var first.`,
-    );
-  }
-
   const started = Date.now();
   try {
     await guild.channels.fetch();
@@ -250,13 +250,8 @@ export async function backfillOneChannel(
       `Channel ${ch.name} (type=${ch.type}) is not text/announcement/forum.`,
     );
   }
-  if (!isAllowedChannel(ch)) {
-    throw new Error(
-      `Channel ${ch.name} rejected by isAllowedChannel (whitelist mismatch).`,
-    );
-  }
 
-  const threads = await backfillChannel(ch);
+  const threads = await backfillChannel(ch, /* force */ true);
   return {
     channelName: ch.name,
     threads,

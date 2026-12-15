@@ -1,6 +1,6 @@
 import { promises as fs } from "fs";
 import { dirname, join } from "path";
-import type { Message, PartialMessage, ThreadChannel } from "discord.js";
+import type { Message, ThreadChannel } from "discord.js";
 import {
   ROL_EXPORT_ENABLED,
   ROL_EXPORT_PATH,
@@ -47,7 +47,7 @@ function yamlBool(v: boolean | null | undefined): string {
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// Human-readable timestamps in the configured timezone.
+// Timestamps in the configured timezone.
 // ──────────────────────────────────────────────────────────────────────────
 
 const tsFormatter = new Intl.DateTimeFormat("sv-SE", {
@@ -61,36 +61,24 @@ const tsFormatter = new Intl.DateTimeFormat("sv-SE", {
 });
 
 function formatTs(d: Date): string {
-  // sv-SE gives `2026-04-15 20:34` which is both parseable and human-friendly.
-  // We append the short zone name so the reader always knows what tz it is in.
   const parts = tsFormatter.formatToParts(d);
   const pick = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((p) => p.type === type)?.value ?? "";
-  const date = `${pick("year")}-${pick("month")}-${pick("day")}`;
-  const time = `${pick("hour")}:${pick("minute")}`;
-  return `${date} ${time}`;
+  return `${pick("year")}-${pick("month")}-${pick("day")} ${pick("hour")}:${pick("minute")}`;
 }
 
 // ──────────────────────────────────────────────────────────────────────────
 // Content scrubbing.
 // ──────────────────────────────────────────────────────────────────────────
 
-/** Converts `<:name:id>` / `<a:name:id>` (Discord custom emoji syntax) to the
- *  shortcode form `:name:`. Obsidian can't render the custom image but at
- *  least shows the name instead of the raw mention. */
 function stripCustomEmojis(content: string): string {
   return content.replace(/<a?:(\w+):\d+>/g, ":$1:");
 }
 
-/** Escapes leading `#` so a user's message starting with `# foo` doesn't
- *  turn into a top-level heading in the vault. We prepend a backslash which
- *  Markdown treats as a literal. Covers h1 through h6. */
 function escapeLeadingHeaders(content: string): string {
   return content.replace(/^(#{1,6})(\s)/gm, "\\$1$2");
 }
 
-/** Escapes the frontmatter delimiter `---` on its own line so we never
- *  accidentally close/open YAML inside a message body. */
 function escapeFrontmatterDelim(content: string): string {
   return content.replace(/^---$/gm, "— — —");
 }
@@ -156,9 +144,6 @@ export function buildFrontmatter(
   return lines.join("\n") + "\n\n";
 }
 
-/** Full initial file content: frontmatter + H1 heading. Writing the title
- *  as an H1 lets Obsidian show a readable title even though the filename
- *  is just the channel/thread ID. */
 function buildInitialFile(
   ctx: ChannelContext,
   state: FrontmatterState = {},
@@ -166,9 +151,6 @@ function buildInitialFile(
   return buildFrontmatter(ctx, state) + `# ${fileTitle(ctx)}\n\n`;
 }
 
-/** In-place update of specific keys in the frontmatter block. Preserves the
- *  rest of the frontmatter and the entire body. Caller supplies pre-encoded
- *  YAML values (use yamlStr/yamlBool). */
 async function updateFrontmatterFields(
   path: string,
   updates: Record<string, string>,
@@ -185,7 +167,6 @@ async function updateFrontmatterFields(
 
   const fm = content.slice(4, end);
   const body = content.slice(end + 5);
-
   const lines = fm.split("\n");
   for (const [key, value] of Object.entries(updates)) {
     const newLine = `${key}: ${value}`;
@@ -193,17 +174,14 @@ async function updateFrontmatterFields(
     if (idx >= 0) lines[idx] = newLine;
     else lines.push(newLine);
   }
-
   const next = `---\n${lines.join("\n")}\n---\n${body}`;
   await fs.writeFile(path, next, "utf8");
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// Message formatters.
+// Message rendering (canonical only — no edit/delete events).
 // ──────────────────────────────────────────────────────────────────────────
 
-/** Splits a server nickname of the form "Usuario | Personaje" into
- *  { user, character }. If no pipe, returns { user: raw, character: null }. */
 export function splitNickname(
   raw: string | null | undefined,
 ): { user: string; character: string | null } {
@@ -223,12 +201,17 @@ function authorHeader(
 ): string {
   const parts = splitNickname(nickname);
   if (parts.character) {
-    // Server nickname was "Usuario | Personaje" — character takes center stage.
     return `**${parts.character}** · ${parts.user} *(@${username})*`;
   }
   const primary = nickname || globalName || username;
   if (primary === username) return `**${primary}**`;
   return `**${primary}** *(@${username})*`;
+}
+
+function isImage(a: { name: string | null; contentType?: string | null }): boolean {
+  if (a.contentType && a.contentType.startsWith("image/")) return true;
+  if (a.name && /\.(png|jpe?g|gif|webp|bmp|avif|tiff?)$/i.test(a.name)) return true;
+  return false;
 }
 
 function attachmentsLine(
@@ -242,51 +225,43 @@ function attachmentsLine(
   return `\n📎 ${parts.join(" · ")}`;
 }
 
-function isImage(a: { name: string | null; contentType?: string | null }): boolean {
-  if (a.contentType && a.contentType.startsWith("image/")) return true;
-  if (a.name && /\.(png|jpe?g|gif|webp|bmp|avif|tiff?)$/i.test(a.name)) return true;
-  return false;
-}
-
 type RenderMessageInput = {
   id: string;
   ts: Date;
+  editedTs: Date | null;
   nickname: string | null;
   globalName: string | null;
   username: string;
   content: string;
   replyTo: string | null;
   attachments: Array<{ name: string | null; contentType?: string | null }>;
+  isStarter?: boolean;
+  parentChannelName?: string | null; // for starter block label
 };
 
 function renderCreate(m: RenderMessageInput): string {
   const header = authorHeader(m.nickname, m.globalName, m.username);
   const ts = formatTs(m.ts);
+  const editedSuffix = m.editedTs
+    ? ` *(editado ${formatTs(m.editedTs)})*`
+    : "";
   const reply = m.replyTo ? `\n↩ *responde a \`${m.replyTo}\`*` : "";
   const body = renderBody(m.content);
   const attach = attachmentsLine(m.attachments);
-  return `${header} · *${ts}* · \`${m.id}\`${reply}\n${body}${attach}\n\n`;
-}
 
-function renderEdit(id: string, when: Date, content: string): string {
-  const ts = formatTs(when);
-  const body = renderBody(content);
-  return (
-    `> ✏️ *Editado · ${ts} · mensaje \`${id}\`*\n` +
-    body
-      .split("\n")
-      .map((l) => `> ${l}`)
-      .join("\n") +
-    "\n\n"
-  );
-}
+  const messageBlock =
+    `${header} · *${ts}*${editedSuffix} · \`${m.id}\`${reply}\n` +
+    `${body}${attach}\n\n`;
 
-function renderDelete(id: string, when: Date): string {
-  return `> 🗑️ *Borrado · ${formatTs(when)} · mensaje \`${id}\`*\n\n`;
+  if (!m.isStarter) return messageBlock;
+
+  const parent = m.parentChannelName ? ` (desde #${m.parentChannelName})` : "";
+  const label = `> 📍 *Mensaje inicial del hilo${parent}*\n\n`;
+  return label + messageBlock + "---\n\n";
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// Public API: ensure / append.
+// ensureChannelMd / ensureThreadMd — scaffold files with just frontmatter.
 // ──────────────────────────────────────────────────────────────────────────
 
 function threadState(channel: AnyChannel): FrontmatterState {
@@ -323,131 +298,7 @@ export async function ensureThreadMd(thread: ThreadChannel): Promise<void> {
   await ensureHeader(path, thread);
 }
 
-export async function appendMessageMd(message: Message): Promise<void> {
-  if (!ROL_EXPORT_ENABLED) return;
-  if (!message.inGuild()) return;
-  if (!isAllowedChannel(message.channel as AnyChannel)) return;
-
-  const path = mdPathFor(message.channel as AnyChannel);
-  if (!path) return;
-
-  const body = renderCreate({
-    id: message.id,
-    ts: message.createdAt,
-    nickname: message.member?.nickname ?? null,
-    globalName: message.author.globalName ?? null,
-    username: message.author.username,
-    content: message.content ?? "",
-    replyTo: message.reference?.messageId ?? null,
-    attachments: [...message.attachments.values()].map((a) => ({
-      name: a.name ?? null,
-      contentType: a.contentType ?? null,
-    })),
-  });
-
-  await withLock(path, async () => {
-    await ensureHeader(path, message.channel as AnyChannel);
-    await fs.appendFile(path, body, "utf8");
-    await updateFrontmatterFields(path, {
-      lastMessageId: yamlStr(message.id),
-      lastMessageTs: yamlStr(message.createdAt.toISOString()),
-    });
-  });
-}
-
-export async function appendEditMd(message: Message): Promise<void> {
-  if (!ROL_EXPORT_ENABLED) return;
-  if (!message.inGuild()) return;
-  if (!isAllowedChannel(message.channel as AnyChannel)) return;
-
-  const path = mdPathFor(message.channel as AnyChannel);
-  if (!path) return;
-
-  const when = message.editedAt ?? new Date();
-  const body = renderEdit(message.id, when, message.content ?? "");
-
-  await withLock(path, async () => {
-    await ensureHeader(path, message.channel as AnyChannel);
-    await fs.appendFile(path, body, "utf8");
-    await updateFrontmatterFields(path, {
-      lastEditedTs: yamlStr(when.toISOString()),
-    });
-  });
-}
-
-export async function appendDeleteMd(
-  message: Message | PartialMessage,
-): Promise<void> {
-  if (!ROL_EXPORT_ENABLED) return;
-  const channel = message.channel as AnyChannel | null;
-  if (!channel) return;
-  if (!isAllowedChannel(channel)) return;
-
-  const path = mdPathFor(channel);
-  if (!path) return;
-
-  const when = new Date();
-  const body = renderDelete(message.id ?? "unknown", when);
-
-  await withLock(path, async () => {
-    await ensureHeader(path, channel);
-    await fs.appendFile(path, body, "utf8");
-    await updateFrontmatterFields(path, {
-      lastEditedTs: yamlStr(when.toISOString()),
-    });
-  });
-}
-
-/** If this thread has a starter message (the parent-channel message the
- *  thread was spawned from), fetches it and appends it to the top of the
- *  thread's MD so the transcript reads self-contained. Idempotent — the
- *  `starterAdded: true` frontmatter flag guards against duplicates. */
-export async function ensureThreadStarterMd(
-  thread: ThreadChannel,
-): Promise<void> {
-  if (!ROL_EXPORT_ENABLED) return;
-  if (!isAllowedChannel(thread)) return;
-  const path = mdPathFor(thread);
-  if (!path) return;
-
-  let content: string;
-  try {
-    content = await fs.readFile(path, "utf8");
-  } catch {
-    return;
-  }
-  if (/^starterAdded:\s*true\s*$/m.test(content)) return;
-
-  const starter = await thread.fetchStarterMessage().catch(() => null);
-
-  await withLock(path, async () => {
-    if (starter) {
-      const parentName = thread.parent?.name ?? "";
-      const label =
-        `> 📍 *Mensaje inicial del hilo` +
-        (parentName ? ` (desde #${parentName})` : "") +
-        `*\n\n`;
-      const rendered = renderCreate({
-        id: starter.id,
-        ts: starter.createdAt,
-        nickname: starter.member?.nickname ?? null,
-        globalName: starter.author.globalName ?? null,
-        username: starter.author.username,
-        content: starter.content ?? "",
-        replyTo: starter.reference?.messageId ?? null,
-        attachments: [...starter.attachments.values()].map((a) => ({
-          name: a.name ?? null,
-          contentType: a.contentType ?? null,
-        })),
-      });
-      await fs.appendFile(path, label + rendered + "---\n\n", "utf8");
-    }
-    await updateFrontmatterFields(path, { starterAdded: "true" });
-  });
-}
-
-/** Refreshes the thread's archived/locked state in the MD frontmatter.
- *  Called from the ThreadUpdate listener. */
+/** Refreshes the thread's archived/locked state in the MD frontmatter. */
 export async function updateThreadStateMd(
   thread: ThreadChannel,
 ): Promise<void> {
@@ -465,19 +316,14 @@ export async function updateThreadStateMd(
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// Hydrator: regenerate `.md` files from existing `.jsonl`.
+// MD build from JSONL (canonical only).
 // ──────────────────────────────────────────────────────────────────────────
-
-type JsonlRecord =
-  | CreateRecord
-  | EditRecord
-  | DeleteRecord
-  | Record<string, unknown>;
 
 type CreateRecord = {
   type: "create";
   id: string;
   ts: string;
+  editedTs: string | null;
   channelId: string;
   channelName: string | null;
   threadId: string | null;
@@ -500,19 +346,7 @@ type CreateRecord = {
     url: string;
     contentType?: string | null;
   }>;
-};
-
-type EditRecord = {
-  type: "edit";
-  id: string;
-  editedTs: string;
-  content: string;
-};
-
-type DeleteRecord = {
-  type: "delete";
-  id: string;
-  deletedTs: string;
+  isStarter?: boolean;
 };
 
 function contextFromRecord(rec: CreateRecord): ChannelContext {
@@ -531,6 +365,7 @@ function renderCreateFromRecord(rec: CreateRecord): string {
   return renderCreate({
     id: rec.id,
     ts: new Date(rec.ts),
+    editedTs: rec.editedTs ? new Date(rec.editedTs) : null,
     nickname: rec.author.nickname ?? rec.author.displayName ?? null,
     globalName: rec.author.globalName ?? null,
     username: rec.author.username,
@@ -540,64 +375,50 @@ function renderCreateFromRecord(rec: CreateRecord): string {
       name: a.name ?? null,
       contentType: a.contentType ?? null,
     })),
+    isStarter: rec.isStarter ?? false,
+    parentChannelName: rec.channelName ?? null,
   });
 }
 
-function renderEditFromRecord(rec: EditRecord): string {
-  return renderEdit(rec.id, new Date(rec.editedTs), rec.content ?? "");
-}
-
-function renderDeleteFromRecord(rec: DeleteRecord): string {
-  return renderDelete(rec.id, new Date(rec.deletedTs));
-}
-
-async function buildMdFromJsonl(
-  jsonlPath: string,
-  starterBlock?: string,
-): Promise<string | null> {
+async function buildMdFromJsonl(jsonlPath: string): Promise<string | null> {
   let raw: string;
   try {
     raw = await fs.readFile(jsonlPath, "utf8");
   } catch {
     return null;
   }
-  const records: JsonlRecord[] = [];
+  const records: CreateRecord[] = [];
   for (const l of raw.split("\n")) {
     if (!l.trim()) continue;
     try {
-      records.push(JSON.parse(l) as JsonlRecord);
+      const parsed = JSON.parse(l);
+      if (parsed?.type === "create") records.push(parsed as CreateRecord);
     } catch {
       /* skip malformed */
     }
   }
+  if (!records.length) return null;
 
-  const firstCreate = records.find(
-    (r): r is CreateRecord =>
-      typeof r === "object" &&
-      r !== null &&
-      (r as { type?: unknown }).type === "create",
-  );
-  if (!firstCreate) return null;
+  // Context for frontmatter: prefer the first non-starter record (actual
+  // thread context), falling back to the starter if that's all we have.
+  const contextSource =
+    records.find((r) => !r.isStarter) ?? records[0];
 
   let lastMessageId: string | null = null;
   let lastMessageTs: string | null = null;
   let lastEditedTs: string | null = null;
   for (const r of records) {
-    const t = (r as { type?: unknown }).type;
-    if (t === "create") {
-      const c = r as CreateRecord;
-      lastMessageId = c.id;
-      lastMessageTs = c.ts;
-    } else if (t === "edit") {
-      lastEditedTs = (r as EditRecord).editedTs;
-    } else if (t === "delete") {
-      lastEditedTs = (r as DeleteRecord).deletedTs;
+    if (r.isStarter) continue;
+    lastMessageId = r.id;
+    lastMessageTs = r.ts;
+    if (r.editedTs && (!lastEditedTs || r.editedTs > lastEditedTs)) {
+      lastEditedTs = r.editedTs;
     }
   }
 
   const parts: string[] = [];
   parts.push(
-    buildInitialFile(contextFromRecord(firstCreate), {
+    buildInitialFile(contextFromRecord(contextSource), {
       lastMessageId,
       lastMessageTs,
       lastEditedTs,
@@ -605,76 +426,57 @@ async function buildMdFromJsonl(
       locked: null,
     }),
   );
-  if (starterBlock) parts.push(starterBlock);
-  for (const r of records) {
-    const t = (r as { type?: unknown }).type;
-    if (t === "create") parts.push(renderCreateFromRecord(r as CreateRecord));
-    else if (t === "edit") parts.push(renderEditFromRecord(r as EditRecord));
-    else if (t === "delete") parts.push(renderDeleteFromRecord(r as DeleteRecord));
-  }
-
+  for (const r of records) parts.push(renderCreateFromRecord(r));
   return parts.join("");
 }
 
-async function hydrateOne(jsonlPath: string): Promise<boolean> {
-  const mdPath = jsonlPath.replace(/\.jsonl$/, ".md");
-  try {
-    await fs.access(mdPath);
-    return false;
-  } catch {
-    /* generate */
-  }
-  const content = await buildMdFromJsonl(jsonlPath);
-  if (content === null) return false;
-  await fs.writeFile(mdPath, content, "utf8");
-  return true;
-}
-
-/** Destructive regeneration used by the backfill flow after a JSONL rewrite.
- *  Always overwrites the `.md`. If `starterBlock` is supplied, it's injected
- *  between the H1 title and the chronological records, and the frontmatter is
- *  marked with `starterAdded: true` so later listeners don't double-add. */
+/** Builds (or rebuilds) the `.md` next to a given `.jsonl`. Preserves the
+ *  `archived`/`locked` state if it was already in the file's frontmatter
+ *  (those are supplied by live `ThreadUpdate` events, not derivable from
+ *  JSONL). Idempotent. */
 export async function regenerateMdFromJsonl(
   jsonlPath: string,
-  starterBlock?: string,
 ): Promise<boolean> {
-  const content = await buildMdFromJsonl(jsonlPath, starterBlock);
-  if (content === null) return false;
   const mdPath = jsonlPath.replace(/\.jsonl$/, ".md");
+
+  // Snapshot archived/locked from existing MD (if any) so we don't lose
+  // thread state tracked by the live listener.
+  let archived: boolean | null = null;
+  let locked: boolean | null = null;
+  try {
+    const existing = await fs.readFile(mdPath, "utf8");
+    const archMatch = existing.match(/^archived:\s*(true|false|null)/m);
+    const lockMatch = existing.match(/^locked:\s*(true|false|null)/m);
+    if (archMatch) archived = archMatch[1] === "true" ? true : archMatch[1] === "false" ? false : null;
+    if (lockMatch) locked = lockMatch[1] === "true" ? true : lockMatch[1] === "false" ? false : null;
+  } catch {
+    /* no existing MD — fine */
+  }
+
+  const content = await buildMdFromJsonl(jsonlPath);
+  if (content === null) {
+    // No records → clean up stray MD if any
+    try {
+      await fs.unlink(mdPath);
+    } catch {
+      /* fine */
+    }
+    return false;
+  }
+
   await fs.writeFile(mdPath, content, "utf8");
-  if (starterBlock) {
-    await updateFrontmatterFields(mdPath, { starterAdded: "true" });
+  if (archived !== null || locked !== null) {
+    await updateFrontmatterFields(mdPath, {
+      archived: yamlBool(archived),
+      locked: yamlBool(locked),
+    });
   }
   return true;
 }
 
-/** Fetches and renders the thread starter block without touching the file.
- *  Used by the backfill flow so it can regenerate the MD in one pass. */
-export async function renderThreadStarter(
-  thread: ThreadChannel,
-): Promise<string | null> {
-  const starter = await thread.fetchStarterMessage().catch(() => null);
-  if (!starter) return null;
-  const parentName = thread.parent?.name ?? "";
-  const label =
-    `> 📍 *Mensaje inicial del hilo` +
-    (parentName ? ` (desde #${parentName})` : "") +
-    `*\n\n`;
-  const rendered = renderCreate({
-    id: starter.id,
-    ts: starter.createdAt,
-    nickname: starter.member?.nickname ?? null,
-    globalName: starter.author.globalName ?? null,
-    username: starter.author.username,
-    content: starter.content ?? "",
-    replyTo: starter.reference?.messageId ?? null,
-    attachments: [...starter.attachments.values()].map((a) => ({
-      name: a.name ?? null,
-      contentType: a.contentType ?? null,
-    })),
-  });
-  return label + rendered + "---\n\n";
-}
+// ──────────────────────────────────────────────────────────────────────────
+// Hydrator: generate missing `.md` from existing `.jsonl`. Walks the vault.
+// ──────────────────────────────────────────────────────────────────────────
 
 async function walkJsonl(root: string): Promise<string[]> {
   const out: string[] = [];
@@ -693,6 +495,20 @@ async function walkJsonl(root: string): Promise<string[]> {
     }
   }
   return out;
+}
+
+async function hydrateOne(jsonlPath: string): Promise<boolean> {
+  const mdPath = jsonlPath.replace(/\.jsonl$/, ".md");
+  try {
+    await fs.access(mdPath);
+    return false;
+  } catch {
+    /* need to build */
+  }
+  const content = await buildMdFromJsonl(jsonlPath);
+  if (content === null) return false;
+  await fs.writeFile(mdPath, content, "utf8");
+  return true;
 }
 
 export async function hydrateMdFromJsonl(): Promise<void> {
