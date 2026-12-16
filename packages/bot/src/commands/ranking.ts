@@ -11,6 +11,8 @@ import {
 import { TopLevelCommand } from "../types/Command.js";
 import { getLeaderboardPage, getUserRank } from "../services/economy.js";
 import { T } from "../texts.js";
+import { COLOR_PRIMARY } from "../theme.js";
+import { buildErrorContainer } from "./usar.js";
 
 export const RANKING_BUTTON_PREFIX = "rank:";
 
@@ -49,7 +51,7 @@ async function renderPage(
   });
 
   const embed = new EmbedBuilder()
-    .setColor(0xfaa61a)
+    .setColor(COLOR_PRIMARY)
     .setTitle(T.economy.ranking.title)
     .setDescription(lines.join("\n"))
     .setFooter({ text: T.economy.ranking.pageFooter(clamped, totalPages, viewerRank) });
@@ -93,14 +95,20 @@ function buildNavRow(current: number, totalPages: number): ActionRowBuilder<Butt
 
 export async function handleRankingButton(interaction: ButtonInteraction): Promise<void> {
   if (!interaction.guildId) {
-    await interaction.reply({ content: T.economy.common.guildOnlyShort, flags: MessageFlags.Ephemeral });
+    await interaction.reply({
+      flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+      components: [buildErrorContainer(T.economy.common.guildOnlyShort)],
+    });
     return;
   }
   const target = interaction.customId.slice(RANKING_BUTTON_PREFIX.length);
   if (target === "noop") { await interaction.deferUpdate(); return; }
   const page = parseInt(target.split(":")[0], 10);
   if (!Number.isFinite(page)) {
-    await interaction.reply({ content: T.economy.ranking.invalidPage, flags: MessageFlags.Ephemeral });
+    await interaction.reply({
+      flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+      components: [buildErrorContainer(T.economy.ranking.invalidPage)],
+    });
     return;
   }
   const rendered = await renderPage(interaction.guildId, interaction.user.id, page);
@@ -118,15 +126,18 @@ export const topLevelCommand: TopLevelCommand = {
 
   async execute(interaction: ChatInputCommandInteraction) {
     if (!interaction.guildId) {
-      await interaction.reply({ content: T.economy.common.guildOnly, flags: MessageFlags.Ephemeral });
+      await interaction.reply({
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildErrorContainer(T.economy.common.guildOnly)],
+      });
       return;
     }
 
     const rendered = await renderPage(interaction.guildId, interaction.user.id, 1);
     if (!rendered) {
       await interaction.reply({
-        content: T.economy.ranking.emptyGuild,
-        flags:   MessageFlags.Ephemeral,
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildErrorContainer(T.economy.ranking.emptyGuild)],
       });
       return;
     }

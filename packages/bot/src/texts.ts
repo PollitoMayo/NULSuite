@@ -32,7 +32,7 @@ export const T = {
       battleInactive:           "Batalla inactiva.",
       battleAlreadyStarted:     "La batalla ya comenzó.",
       battleNotRegistered:      "Batalla no registrada en la DB.",
-      battleNotRegisteredHint:  "Batalla no registrada en la DB. Iniciar una nueva con `/nul batalla`.",
+      battleNotRegisteredHint:  "Batalla no registrada en la DB. Iniciar una nueva con `/batalla`.",
       noPendingAction:          "No hay acción de turno pendiente. Presionar **Atacar** de nuevo.",
       cannotRebuildAction:      "Error al recomponer la acción. Reintentar.",
       actionNotFound:           "Acción no encontrada.",

@@ -7,6 +7,8 @@ import {
 import { TopLevelCommand } from "../types/Command.js";
 import { getOrCreateUser, getUserRank } from "../services/economy.js";
 import { T } from "../texts.js";
+import { COLOR_PRIMARY } from "../theme.js";
+import { buildErrorContainer } from "./usar.js";
 
 export const topLevelCommand: TopLevelCommand = {
   data: new SlashCommandBuilder()
@@ -15,7 +17,10 @@ export const topLevelCommand: TopLevelCommand = {
 
   async execute(interaction: ChatInputCommandInteraction) {
     if (!interaction.guildId) {
-      await interaction.reply({ content: T.economy.common.guildOnly, flags: MessageFlags.Ephemeral });
+      await interaction.reply({
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildErrorContainer(T.economy.common.guildOnly)],
+      });
       return;
     }
 
@@ -24,7 +29,7 @@ export const topLevelCommand: TopLevelCommand = {
     const rank = await getUserRank(interaction.guildId, target.id);
 
     const embed = new EmbedBuilder()
-      .setColor(0x5865f2)
+      .setColor(COLOR_PRIMARY)
       .setAuthor({ name: target.username, iconURL: target.displayAvatarURL() })
       .addFields(
         {

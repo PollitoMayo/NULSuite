@@ -11,6 +11,8 @@ import { TopLevelCommand } from "../types/Command.js";
 import { runEconomyCommand } from "../services/economy.js";
 import { buildRemindButtonRow } from "../services/reminders.js";
 import { T } from "../texts.js";
+import { COLOR_ERROR, COLOR_PRIMARY, COLOR_SECONDARY } from "../theme.js";
+import { buildErrorContainer } from "./usar.js";
 
 export const topLevelCommand: TopLevelCommand = {
   data: new SlashCommandBuilder()
@@ -19,7 +21,10 @@ export const topLevelCommand: TopLevelCommand = {
 
   async execute(interaction: ChatInputCommandInteraction) {
     if (!interaction.guildId) {
-      await interaction.reply({ content: T.economy.common.guildOnly, flags: MessageFlags.Ephemeral });
+      await interaction.reply({
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildErrorContainer(T.economy.common.guildOnly)],
+      });
       return;
     }
 
@@ -32,16 +37,24 @@ export const topLevelCommand: TopLevelCommand = {
 
     if (result.outcome === "COOLDOWN") {
       const dueUnix = Math.floor((Date.now() + result.remainingMs) / 1000);
+      const cooldownContainer = new ContainerBuilder()
+        .setAccentColor(COLOR_SECONDARY)
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(T.economy.crimen.cooldown(dueUnix)),
+        )
+        .addSeparatorComponents(
+          new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+        )
+        .addActionRowComponents(buildRemindButtonRow("CRIME", interaction.user.id));
       await interaction.reply({
-        content:    T.economy.crimen.cooldown(dueUnix),
-        flags:      MessageFlags.Ephemeral,
-        components: [buildRemindButtonRow("CRIME", interaction.user.id)],
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [cooldownContainer],
       });
       return;
     }
 
     const container = new ContainerBuilder()
-      .setAccentColor(result.outcome === "SUCCESS" ? 0xfaa61a : 0xed4245)
+      .setAccentColor(result.outcome === "SUCCESS" ? COLOR_PRIMARY : COLOR_ERROR)
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(result.text))
       .addSeparatorComponents(
         new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),

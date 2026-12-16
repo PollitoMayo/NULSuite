@@ -16,6 +16,13 @@ import { TopLevelCommand } from "../types/Command.js";
 import { getUserInventory, useItem } from "../services/economy.js";
 import { T } from "../texts.js";
 import { buildUsedContainer, buildErrorContainer } from "./usar.js";
+import { COLOR_ERROR, COLOR_PRIMARY } from "../theme.js";
+
+function buildEmptyInventoryContainer(): ContainerBuilder {
+  return new ContainerBuilder()
+    .setAccentColor(COLOR_ERROR)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(T.economy.inventario.empty));
+}
 
 export const INVENTORY_BUTTON_PREFIX = "inv:";
 
@@ -37,7 +44,7 @@ async function buildInventoryContainer(
   const pageItems  = items.slice(offset, offset + PAGE_SIZE);
 
   const container = new ContainerBuilder()
-    .setAccentColor(0x5865f2)
+    .setAccentColor(COLOR_PRIMARY)
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(T.economy.inventario.header(username)))
     .addSeparatorComponents(
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
@@ -104,7 +111,10 @@ function buildNavRow(current: number, totalPages: number): ActionRowBuilder<Butt
 
 export async function handleInventoryButton(interaction: ButtonInteraction): Promise<void> {
   if (!interaction.guildId) {
-    await interaction.reply({ content: T.economy.common.guildOnlyShort, flags: MessageFlags.Ephemeral });
+    await interaction.reply({
+      flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+      components: [buildErrorContainer(T.economy.common.guildOnlyShort)],
+    });
     return;
   }
 
@@ -118,7 +128,10 @@ export async function handleInventoryButton(interaction: ButtonInteraction): Pro
   if (rest.startsWith("p:")) {
     const page = parseInt(rest.slice(2).split(":")[0], 10);
     if (!Number.isFinite(page)) {
-      await interaction.reply({ content: T.economy.inventario.invalidButton, flags: MessageFlags.Ephemeral });
+      await interaction.reply({
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildErrorContainer(T.economy.inventario.invalidButton)],
+      });
       return;
     }
     const built = await buildInventoryContainer(
@@ -128,10 +141,7 @@ export async function handleInventoryButton(interaction: ButtonInteraction): Pro
       page,
     );
     if (!built) {
-      const emptyContainer = new ContainerBuilder()
-        .setAccentColor(0x5865f2)
-        .addTextDisplayComponents(new TextDisplayBuilder().setContent(T.economy.inventario.empty));
-      await interaction.update({ components: [emptyContainer] });
+      await interaction.update({ components: [buildEmptyInventoryContainer()] });
       return;
     }
     await interaction.update({ components: [built.container] });
@@ -165,7 +175,10 @@ export async function handleInventoryButton(interaction: ButtonInteraction): Pro
     return;
   }
 
-  await interaction.reply({ content: T.economy.inventario.invalidButton, flags: MessageFlags.Ephemeral });
+  await interaction.reply({
+    flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    components: [buildErrorContainer(T.economy.inventario.invalidButton)],
+  });
 }
 
 export const topLevelCommand: TopLevelCommand = {
@@ -175,7 +188,10 @@ export const topLevelCommand: TopLevelCommand = {
 
   async execute(interaction: ChatInputCommandInteraction) {
     if (!interaction.guildId) {
-      await interaction.reply({ content: T.economy.common.guildOnly, flags: MessageFlags.Ephemeral });
+      await interaction.reply({
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildErrorContainer(T.economy.common.guildOnly)],
+      });
       return;
     }
 
@@ -186,7 +202,10 @@ export const topLevelCommand: TopLevelCommand = {
       1,
     );
     if (!built) {
-      await interaction.reply({ content: T.economy.inventario.empty, flags: MessageFlags.Ephemeral });
+      await interaction.reply({
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildEmptyInventoryContainer()],
+      });
       return;
     }
 

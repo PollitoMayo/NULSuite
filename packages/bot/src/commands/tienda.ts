@@ -15,6 +15,34 @@ import {
 import { TopLevelCommand } from "../types/Command.js";
 import { buyItem, listGuildItems } from "../services/economy.js";
 import { T } from "../texts.js";
+import { COLOR_ERROR, COLOR_PRIMARY } from "../theme.js";
+import { buildErrorContainer } from "./usar.js";
+
+function buildEmptyShopContainer(): ContainerBuilder {
+  return new ContainerBuilder()
+    .setAccentColor(COLOR_ERROR)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(T.economy.tienda.empty));
+}
+
+/** Confirmación V2 de compra exitosa (barra primaria). Se comparte entre
+ *  `/comprar` y el botón de compra de `/tienda`. */
+export function buildBoughtContainer(emoji: string, name: string, bought: number): ContainerBuilder {
+  return new ContainerBuilder()
+    .setAccentColor(COLOR_PRIMARY)
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(T.economy.tienda.bought(emoji, name, bought)),
+    );
+}
+
+/** Mensaje V2 de dinero insuficiente (barra de error). Se comparte entre
+ *  `/comprar` y el botón de compra de `/tienda`. */
+export function buildInsufficientContainer(need: number, have: number): ContainerBuilder {
+  return new ContainerBuilder()
+    .setAccentColor(COLOR_ERROR)
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(T.economy.tienda.insufficient(need, have)),
+    );
+}
 
 export const SHOP_BUTTON_PREFIX = "shop:";
 
@@ -34,7 +62,7 @@ async function buildShopContainer(guildId: string, page: number): Promise<{
   const pageItems  = items.slice(offset, offset + PAGE_SIZE);
 
   const container = new ContainerBuilder()
-    .setAccentColor(0xfaa61a)
+    .setAccentColor(COLOR_PRIMARY)
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(T.economy.tienda.header))
     .addSeparatorComponents(
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
@@ -101,7 +129,10 @@ function buildNavRow(current: number, totalPages: number): ActionRowBuilder<Butt
 
 export async function handleShopButton(interaction: ButtonInteraction): Promise<void> {
   if (!interaction.guildId) {
-    await interaction.reply({ content: T.economy.common.guildOnlyShort, flags: MessageFlags.Ephemeral });
+    await interaction.reply({
+      flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+      components: [buildErrorContainer(T.economy.common.guildOnlyShort)],
+    });
     return;
   }
 
@@ -117,15 +148,15 @@ export async function handleShopButton(interaction: ButtonInteraction): Promise<
     // keep nav-button customIds unique; we don't need it to route.
     const page = parseInt(rest.slice(2).split(":")[0], 10);
     if (!Number.isFinite(page)) {
-      await interaction.reply({ content: T.economy.tienda.invalidButton, flags: MessageFlags.Ephemeral });
+      await interaction.reply({
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildErrorContainer(T.economy.tienda.invalidButton)],
+      });
       return;
     }
     const built = await buildShopContainer(interaction.guildId, page);
     if (!built) {
-      const emptyContainer = new ContainerBuilder()
-        .setAccentColor(0xfaa61a)
-        .addTextDisplayComponents(new TextDisplayBuilder().setContent(T.economy.tienda.empty));
-      await interaction.update({ components: [emptyContainer] });
+      await interaction.update({ components: [buildEmptyShopContainer()] });
       return;
     }
     await interaction.update({ components: [built.container] });
@@ -143,23 +174,30 @@ export async function handleShopButton(interaction: ButtonInteraction): Promise<
 
     if (!result.ok) {
       if (result.reason === "ITEM_NOT_FOUND") {
-        await interaction.reply({ content: T.economy.tienda.itemGone, flags: MessageFlags.Ephemeral });
+        await interaction.reply({
+          flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+          components: [buildErrorContainer(T.economy.tienda.itemGone)],
+        });
         return;
       }
       await interaction.reply({
-        content: T.economy.tienda.insufficient(result.need!, result.have!),
-        flags:   MessageFlags.Ephemeral,
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildInsufficientContainer(result.need!, result.have!)],
       });
       return;
     }
 
     await interaction.reply({
-      content: T.economy.tienda.bought(result.item.emoji || DEFAULT_ITEM_EMOJI, result.item.name, result.bought),
+      flags:      MessageFlags.IsComponentsV2,
+      components: [buildBoughtContainer(result.item.emoji || DEFAULT_ITEM_EMOJI, result.item.name, result.bought)],
     });
     return;
   }
 
-  await interaction.reply({ content: T.economy.tienda.invalidButton, flags: MessageFlags.Ephemeral });
+  await interaction.reply({
+    flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    components: [buildErrorContainer(T.economy.tienda.invalidButton)],
+  });
 }
 
 export const topLevelCommand: TopLevelCommand = {
@@ -169,13 +207,19 @@ export const topLevelCommand: TopLevelCommand = {
 
   async execute(interaction: ChatInputCommandInteraction) {
     if (!interaction.guildId) {
-      await interaction.reply({ content: T.economy.common.guildOnly, flags: MessageFlags.Ephemeral });
+      await interaction.reply({
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildErrorContainer(T.economy.common.guildOnly)],
+      });
       return;
     }
 
     const built = await buildShopContainer(interaction.guildId, 1);
     if (!built) {
-      await interaction.reply({ content: T.economy.tienda.empty, flags: MessageFlags.Ephemeral });
+      await interaction.reply({
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildEmptyShopContainer()],
+      });
       return;
     }
 

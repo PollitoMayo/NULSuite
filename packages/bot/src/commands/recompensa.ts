@@ -11,6 +11,7 @@ import { grantDirect, listGuildItems } from "../services/economy.js";
 import { isBotAdmin } from "../config.js";
 import { T } from "../texts.js";
 import { buildErrorContainer } from "./usar.js";
+import { COLOR_PRIMARY } from "../theme.js";
 
 const DEFAULT_ITEM_EMOJI = "📦";
 
@@ -56,7 +57,10 @@ export const topLevelCommand: TopLevelCommand = {
 
   async execute(interaction: ChatInputCommandInteraction) {
     if (!interaction.guildId) {
-      await interaction.reply({ content: T.economy.common.guildOnly, flags: MessageFlags.Ephemeral });
+      await interaction.reply({
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildErrorContainer(T.economy.common.guildOnly)],
+      });
       return;
     }
     if (!isBotAdmin(interaction.user.id)) {
@@ -73,11 +77,17 @@ export const topLevelCommand: TopLevelCommand = {
     const quantity = interaction.options.getInteger("cantidad") ?? undefined;
 
     if (target.bot) {
-      await interaction.reply({ content: T.economy.recompensa.botCantReceive, flags: MessageFlags.Ephemeral });
+      await interaction.reply({
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildErrorContainer(T.economy.recompensa.botCantReceive)],
+      });
       return;
     }
     if (!money && !itemId) {
-      await interaction.reply({ content: T.economy.recompensa.nothingToGrant, flags: MessageFlags.Ephemeral });
+      await interaction.reply({
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildErrorContainer(T.economy.recompensa.nothingToGrant)],
+      });
       return;
     }
 
@@ -96,7 +106,10 @@ export const topLevelCommand: TopLevelCommand = {
       const msg = result.reason === "ITEM_NOT_FOUND"
         ? T.economy.recompensa.itemGone
         : T.economy.recompensa.nothingToGrant;
-      await interaction.reply({ content: msg, flags: MessageFlags.Ephemeral });
+      await interaction.reply({
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildErrorContainer(msg)],
+      });
       return;
     }
 
@@ -111,7 +124,7 @@ export const topLevelCommand: TopLevelCommand = {
     }
 
     const container = new ContainerBuilder()
-      .setAccentColor(0xfaa61a)
+      .setAccentColor(COLOR_PRIMARY)
       .addTextDisplayComponents(
         new TextDisplayBuilder().setContent(
           `### ${T.economy.recompensa.title(target.toString())}\n${lines.join("\n")}\n-# ${T.economy.recompensa.footer(interaction.user.username)}`,

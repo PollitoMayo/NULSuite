@@ -1,9 +1,10 @@
-import { ChatInputCommandInteraction, Events, Interaction, MessageFlags } from "discord.js";
+import { Events, Interaction, MessageFlags } from "discord.js";
 import { ExtendedClient } from "../types/ExtendedClient.js";
 import { REMIND_BUTTON_PREFIX, handleRemindButton } from "../services/reminders.js";
 import { RANKING_BUTTON_PREFIX, handleRankingButton } from "../commands/ranking.js";
 import { SHOP_BUTTON_PREFIX, handleShopButton } from "../commands/tienda.js";
 import { INVENTORY_BUTTON_PREFIX, handleInventoryButton } from "../commands/inventario.js";
+import { buildErrorContainer } from "../commands/usar.js";
 import { BATTLES_ENABLED } from "../config.js";
 
 const COMMAND_TIMEOUT_MS = 10_000;
@@ -18,13 +19,6 @@ type BattleDispatcher = {
 const battleDispatcher: BattleDispatcher | null = BATTLES_ENABLED
   ? (require("../battle/dispatcher.js") as BattleDispatcher)
   : null;
-
-function lookupKey(
-  group: string | null,
-  subcommand: string,
-): string {
-  return group ? `${group}/${subcommand}` : subcommand;
-}
 
 export const event = {
   name: Events.InteractionCreate,
@@ -83,23 +77,21 @@ export const event = {
         await command.execute(interaction);
       } catch (error) {
         console.error(`[ContextMenu] Error in ${interaction.commandName}:`, error);
-        const content = "Hubo un error al ejecutar el comando.";
+        const payload = {
+          flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+          components: [buildErrorContainer("Hubo un error al ejecutar el comando.")],
+        };
         if (interaction.replied || interaction.deferred) {
-          await interaction.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => null);
+          await interaction.followUp(payload).catch(() => null);
         } else {
-          await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => null);
+          await interaction.reply(payload).catch(() => null);
         }
       }
       return;
     }
 
     if (interaction.isAutocomplete()) {
-      const command = interaction.commandName === "nul"
-        ? client.commands.get(lookupKey(
-            interaction.options.getSubcommandGroup(false),
-            interaction.options.getSubcommand(),
-          ))
-        : client.topLevelCommands.get(interaction.commandName);
+      const command = client.topLevelCommands.get(interaction.commandName);
       if (!command?.autocomplete) return;
       try {
         await command.autocomplete(interaction);
@@ -111,27 +103,9 @@ export const event = {
 
     if (!interaction.isChatInputCommand()) return;
 
-    let command: { execute: (i: ChatInputCommandInteraction) => Promise<void> } | undefined;
-    let label: string;
-
-    if (interaction.commandName === "nul") {
-      const group = interaction.options.getSubcommandGroup(false);
-      const subcommandOrNull = interaction.options.getSubcommand(false);
-      if (!subcommandOrNull) {
-        console.warn(`[Commands] /nul invoked without a subcommand`);
-        return;
-      }
-      command = client.commands.get(lookupKey(group, subcommandOrNull));
-      label = `/nul ${group ?? ""} ${subcommandOrNull}`;
-      if (!command) {
-        console.warn(`[Commands] Unknown subcommand: ${label}`);
-        return;
-      }
-    } else {
-      command = client.topLevelCommands.get(interaction.commandName);
-      label = `/${interaction.commandName}`;
-      if (!command) return;
-    }
+    const command = client.topLevelCommands.get(interaction.commandName);
+    const label = `/${interaction.commandName}`;
+    if (!command) return;
 
     const deferTimer = setTimeout(async () => {
       if (!interaction.replied && !interaction.deferred) {
@@ -147,14 +121,18 @@ export const event = {
       await Promise.race([command.execute(interaction), timeout]);
     } catch (error) {
       console.error(`[Commands] Error in ${label}:`, error);
-      const content =
+      const message =
         error instanceof Error && error.message === "Command timed out"
           ? "El comando tardó demasiado en responder."
           : "Hubo un error al ejecutar el comando.";
+      const payload = {
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildErrorContainer(message)],
+      };
       if (interaction.replied || interaction.deferred) {
-        await interaction.followUp({ content, flags: MessageFlags.Ephemeral }).catch(() => null);
+        await interaction.followUp(payload).catch(() => null);
       } else {
-        await interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => null);
+        await interaction.reply(payload).catch(() => null);
       }
     } finally {
       clearTimeout(deferTimer);

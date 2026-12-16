@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useApi, request } from "../hooks/useApi.js";
 import { useGuildId } from "../hooks/useGuildId.js";
 import DiscordMarkdown from "../components/DiscordMarkdown.js";
+import EmojiTextarea from "../components/EmojiTextarea.js";
 import type {
   EconomyCommandBundleDto,
   EconomyCommandConfigRequest,
@@ -55,14 +56,14 @@ export default function EconomyCommands() {
       <div style={{ flex: 1, overflowY: "auto", padding: "24px 28px" }}>
         {tab === "INFO"
           ? <InfoPanel guildId={guildId} />
-          : <CommandPanel kind={tab} guildId={guildId} />}
+          : <CommandPanel key={tab} kind={tab} guildId={guildId} />}
       </div>
     </div>
   );
 }
 
 function InfoPanel({ guildId }: { guildId: string }) {
-  const { data, loading, error, call } = useApi<InfoTextDto[]>();
+  const { data, error, call } = useApi<InfoTextDto[]>();
   const [draft, setDraft]           = useState("");
   const [saving, setSaving]         = useState(false);
   const [editingId, setEditingId]   = useState<string | null>(null);
@@ -71,6 +72,8 @@ function InfoPanel({ guildId }: { guildId: string }) {
 
   useEffect(() => { refresh(); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [guildId]);
   function refresh() { call(`/info/texts?guildId=${encodeURIComponent(guildId)}`); }
+
+  if (!data) return <p className="muted">{error ?? "Cargando…"}</p>;
 
   async function add() {
     if (!draft.trim()) return;
@@ -113,8 +116,6 @@ function InfoPanel({ guildId }: { guildId: string }) {
     else alert(res.error ?? "Error");
   }
 
-  if (loading || !data) return <p className="muted">{error ?? "Cargando…"}</p>;
-
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
       <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 10, padding: 16, display: "flex", flexDirection: "column", gap: 10 }}>
@@ -122,9 +123,9 @@ function InfoPanel({ guildId }: { guildId: string }) {
         <p className="muted" style={{ fontSize: 12, margin: 0 }}>
           Soporta <code>**negrita**</code>, <code>*cursiva*</code>, <code>__subrayado__</code>, <code>~~tachado~~</code>, <code>`código`</code>, <code>||spoiler||</code> y saltos de línea.
         </p>
-        <textarea
+        <EmojiTextarea
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={setDraft}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
@@ -161,9 +162,9 @@ function InfoPanel({ guildId }: { guildId: string }) {
               <li key={t.id} style={{ display: "flex", gap: 10, alignItems: "flex-start", background: "var(--background)", border: "1px solid var(--border)", borderRadius: 6, padding: "10px 12px" }}>
                 {editingId === t.id ? (
                   <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
-                    <textarea
+                    <EmojiTextarea
                       value={editDraft}
-                      onChange={(e) => setEditDraft(e.target.value)}
+                      onChange={setEditDraft}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
                           e.preventDefault();
@@ -210,11 +211,11 @@ function InfoPanel({ guildId }: { guildId: string }) {
 }
 
 function CommandPanel({ kind, guildId }: { kind: EconomyCommandKind; guildId: string }) {
-  const { data, loading, error, call } = useApi<EconomyCommandBundleDto>();
+  const { data, error, call } = useApi<EconomyCommandBundleDto>();
   useEffect(() => { refresh(); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [kind, guildId]);
   function refresh() { call(`/economy/commands/${kind}?guildId=${encodeURIComponent(guildId)}`); }
 
-  if (loading || !data) return <p className="muted">{error ?? "Cargando…"}</p>;
+  if (!data) return <p className="muted">{error ?? "Cargando…"}</p>;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
@@ -335,9 +336,9 @@ function TextList({ kind, guildId, outcome, texts, onChanged }: {
       </p>
 
       <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
-        <textarea
+        <EmojiTextarea
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={setDraft}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();

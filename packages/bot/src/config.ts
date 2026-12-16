@@ -39,6 +39,23 @@ export const LEGACY_COMMAND_FILES = new Set([
   "battle-end.ts",   "battle-end.js",
 ]);
 
+/** Gates the deployment and loading of all economy slash commands
+ *  (billetera, chambear, comprar, crimen, inventario, ranking,
+ *  recompensa, tienda, usar). Set ECONOMY_ENABLED=TRUE to enable. */
+export const ECONOMY_ENABLED = process.env.ECONOMY_ENABLED === "TRUE";
+
+export const ECONOMY_COMMAND_FILES = new Set([
+  "billetera.ts",  "billetera.js",
+  "chambear.ts",   "chambear.js",
+  "comprar.ts",    "comprar.js",
+  "crimen.ts",     "crimen.js",
+  "inventario.ts", "inventario.js",
+  "ranking.ts",    "ranking.js",
+  "recompensa.ts", "recompensa.js",
+  "tienda.ts",     "tienda.js",
+  "usar.ts",       "usar.js",
+]);
+
 /** Discord IDs (CSV) authorized to execute moderator-only commands like
  *  /recompensa. Empty set means no one is allowed. */
 export const BOT_ADMIN_IDS = new Set(

@@ -9,6 +9,7 @@ import {
 import { TopLevelCommand } from "../types/Command.js";
 import { getUserInventory, useItem } from "../services/economy.js";
 import { T } from "../texts.js";
+import { COLOR_ERROR, COLOR_PRIMARY } from "../theme.js";
 
 const DEFAULT_ITEM_EMOJI = "📦";
 
@@ -17,17 +18,17 @@ const DEFAULT_ITEM_EMOJI = "📦";
  *  button, matching the style of `/chambear`, `/crimen`, etc. */
 export function buildUsedContainer(emoji: string, name: string, remaining: number): ContainerBuilder {
   return new ContainerBuilder()
-    .setAccentColor(0x5865f2)
+    .setAccentColor(COLOR_PRIMARY)
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(T.economy.usar.used(emoji, name, remaining)),
     );
 }
 
-/** Red-accent V2 container for failure/ephemeral-error replies across the
- *  economy commands. */
+/** V2 container con la barra `COLOR_ERROR` para fallos/errores efímeros a lo
+ *  largo de los comandos de economía. */
 export function buildErrorContainer(message: string): ContainerBuilder {
   return new ContainerBuilder()
-    .setAccentColor(0xed4245)
+    .setAccentColor(COLOR_ERROR)
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(message));
 }
 
@@ -58,7 +59,10 @@ export const topLevelCommand: TopLevelCommand = {
 
   async execute(interaction: ChatInputCommandInteraction) {
     if (!interaction.guildId) {
-      await interaction.reply({ content: T.economy.common.guildOnly, flags: MessageFlags.Ephemeral });
+      await interaction.reply({
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildErrorContainer(T.economy.common.guildOnly)],
+      });
       return;
     }
 

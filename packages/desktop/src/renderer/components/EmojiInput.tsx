@@ -1,5 +1,5 @@
-import { ChangeEvent, KeyboardEvent, useRef, useState } from "react";
-import { search as emojiSearch } from "node-emoji";
+import { ChangeEvent, ClipboardEvent, KeyboardEvent, useRef, useState } from "react";
+import { emojify, search as emojiSearch } from "node-emoji";
 
 interface Props {
   value:        string;
@@ -65,6 +65,24 @@ export default function EmojiInput({ value, onChange, placeholder }: Props) {
     else if (e.key === "Escape") { setSuggestions([]); setQueryStart(null); }
   }
 
+  function handlePaste(e: ClipboardEvent<HTMLInputElement>) {
+    const raw = e.clipboardData.getData("text");
+    if (!raw.includes(":")) return;
+    const converted = emojify(raw);
+    if (converted === raw) return;
+    e.preventDefault();
+    const input = e.currentTarget;
+    const start = input.selectionStart ?? value.length;
+    const end   = input.selectionEnd   ?? start;
+    const next  = value.slice(0, start) + converted + value.slice(end);
+    onChange(next);
+    const newCaret = start + converted.length;
+    requestAnimationFrame(() => {
+      input.focus();
+      input.setSelectionRange(newCaret, newCaret);
+    });
+  }
+
   return (
     <div style={{ position: "relative" }}>
       <input
@@ -72,6 +90,7 @@ export default function EmojiInput({ value, onChange, placeholder }: Props) {
         value={value}
         onChange={handleChange}
         onKeyDown={handleKeyDown}
+        onPaste={handlePaste}
         onBlur={() => setTimeout(() => { setSuggestions([]); setQueryStart(null); }, 120)}
         placeholder={placeholder}
       />

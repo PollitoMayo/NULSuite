@@ -3,11 +3,11 @@ import {
   ChatInputCommandInteraction,
   MessageFlags,
   ModalBuilder,
-  SlashCommandSubcommandBuilder,
+  SlashCommandBuilder,
   TextInputBuilder,
   TextInputStyle,
 } from "discord.js";
-import type { Command } from "../types/Command.js";
+import type { TopLevelCommand } from "../types/Command.js";
 import { isBattleChannel } from "../battle/embed.js";
 import {
   INIT_MODAL_ID,
@@ -16,8 +16,8 @@ import {
 } from "../battle/constants.js";
 import { T } from "../texts.js";
 
-export const command: Command = {
-  data: new SlashCommandSubcommandBuilder()
+export const topLevelCommand: TopLevelCommand = {
+  data: new SlashCommandBuilder()
     .setName("batalla")
     .setDescription(T.commands.batalla.description),
 

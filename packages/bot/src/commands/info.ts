@@ -6,8 +6,6 @@ import {
 import { TopLevelCommand } from "../types/Command.js";
 import { pickInfoText } from "../services/info.js";
 
-/** `/info` — stand-alone top-level slash command. Registered on its own (not
- *  under the /nul group) so users have a single short entry point. */
 export const topLevelCommand: TopLevelCommand = {
   data: new SlashCommandBuilder()
     .setName("info")

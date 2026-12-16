@@ -3,7 +3,9 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  ContainerBuilder,
   MessageFlags,
+  TextDisplayBuilder,
   type ButtonInteraction,
   type Client,
 } from "discord.js";
@@ -16,6 +18,24 @@ import {
 import { db } from "../db/client.js";
 import { getCooldownDueAt } from "./economy.js";
 import { T } from "../texts.js";
+import { COLOR_PRIMARY, COLOR_SECONDARY } from "../theme.js";
+
+/** Reply ephemeral a un click del botón de reminder usando el formato V2
+ *  (barra de color al costado). El color decide si es éxito (primario) o un
+ *  camino secundario/error (secundario). */
+function replyReminderContainer(
+  interaction: ButtonInteraction,
+  color:       number,
+  text:        string,
+): Promise<unknown> {
+  const container = new ContainerBuilder()
+    .setAccentColor(color)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(text));
+  return interaction.reply({
+    flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    components: [container],
+  });
+}
 
 export const REMIND_BUTTON_PREFIX = "economy-remind:";
 
@@ -116,17 +136,17 @@ export async function handleRemindButton(interaction: ButtonInteraction): Promis
   const rest = interaction.customId.slice(REMIND_BUTTON_PREFIX.length);
   const [kindRaw, ownerDiscordId] = rest.split(":");
   if (kindRaw !== "WORK" && kindRaw !== "CRIME") {
-    await interaction.reply({ content: T.economy.reminders.invalidButton, flags: MessageFlags.Ephemeral });
+    await replyReminderContainer(interaction, COLOR_SECONDARY, T.economy.reminders.invalidButton);
     return;
   }
   const kind = kindRaw as EconomyCommandKind;
 
   if (interaction.user.id !== ownerDiscordId) {
-    await interaction.reply({ content: T.economy.reminders.notYours, flags: MessageFlags.Ephemeral });
+    await replyReminderContainer(interaction, COLOR_SECONDARY, T.economy.reminders.notYours);
     return;
   }
   if (!interaction.guildId) {
-    await interaction.reply({ content: T.economy.common.guildOnlyShort, flags: MessageFlags.Ephemeral });
+    await replyReminderContainer(interaction, COLOR_SECONDARY, T.economy.common.guildOnlyShort);
     return;
   }
 
@@ -136,16 +156,13 @@ export async function handleRemindButton(interaction: ButtonInteraction): Promis
     .where(and(eq(users.guildId, interaction.guildId), eq(users.discordId, interaction.user.id)))
     .limit(1);
   if (!userRow) {
-    await interaction.reply({ content: T.economy.reminders.noAccount, flags: MessageFlags.Ephemeral });
+    await replyReminderContainer(interaction, COLOR_SECONDARY, T.economy.reminders.noAccount);
     return;
   }
 
   const dueAtMs = await getCooldownDueAt(userRow.id, kind, interaction.guildId);
   if (!dueAtMs) {
-    await interaction.reply({
-      content: REMIND_AVAILABLE_NOW[kind],
-      flags:   MessageFlags.Ephemeral,
-    });
+    await replyReminderContainer(interaction, COLOR_SECONDARY, REMIND_AVAILABLE_NOW[kind]);
     return;
   }
 
@@ -158,8 +175,5 @@ export async function handleRemindButton(interaction: ButtonInteraction): Promis
   });
 
   const dueUnix = Math.floor(dueAtMs / 1000);
-  await interaction.reply({
-    content: REMIND_PROMISE[kind](dueUnix),
-    flags:   MessageFlags.Ephemeral,
-  });
+  await replyReminderContainer(interaction, COLOR_PRIMARY, REMIND_PROMISE[kind](dueUnix));
 }

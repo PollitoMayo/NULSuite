@@ -7,6 +7,8 @@ import {
 import { TopLevelCommand } from "../types/Command.js";
 import { buyItem, listGuildItems } from "../services/economy.js";
 import { T } from "../texts.js";
+import { buildBoughtContainer, buildInsufficientContainer } from "./tienda.js";
+import { buildErrorContainer } from "./usar.js";
 
 const DEFAULT_ITEM_EMOJI = "📦";
 
@@ -43,7 +45,10 @@ export const topLevelCommand: TopLevelCommand = {
 
   async execute(interaction: ChatInputCommandInteraction) {
     if (!interaction.guildId) {
-      await interaction.reply({ content: T.economy.common.guildOnly, flags: MessageFlags.Ephemeral });
+      await interaction.reply({
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildErrorContainer(T.economy.common.guildOnly)],
+      });
       return;
     }
 
@@ -60,18 +65,22 @@ export const topLevelCommand: TopLevelCommand = {
 
     if (!result.ok) {
       if (result.reason === "ITEM_NOT_FOUND") {
-        await interaction.reply({ content: T.economy.tienda.itemGone, flags: MessageFlags.Ephemeral });
+        await interaction.reply({
+          flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+          components: [buildErrorContainer(T.economy.tienda.itemGone)],
+        });
         return;
       }
       await interaction.reply({
-        content: T.economy.tienda.insufficient(result.need!, result.have!),
-        flags:   MessageFlags.Ephemeral,
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildInsufficientContainer(result.need!, result.have!)],
       });
       return;
     }
 
     await interaction.reply({
-      content: T.economy.tienda.bought(result.item.emoji || DEFAULT_ITEM_EMOJI, result.item.name, result.bought),
+      flags:      MessageFlags.IsComponentsV2,
+      components: [buildBoughtContainer(result.item.emoji || DEFAULT_ITEM_EMOJI, result.item.name, result.bought)],
     });
   },
 };

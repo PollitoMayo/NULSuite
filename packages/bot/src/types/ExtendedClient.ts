@@ -1,8 +1,7 @@
 import { Client, Collection, GatewayIntentBits, Partials } from "discord.js";
-import { Command, ContextMenuCommand, TopLevelCommand } from "./Command.js";
+import { ContextMenuCommand, TopLevelCommand } from "./Command.js";
 
 export class ExtendedClient extends Client {
-  commands:            Collection<string, Command>            = new Collection();
   contextMenuCommands: Collection<string, ContextMenuCommand> = new Collection();
   topLevelCommands:    Collection<string, TopLevelCommand>    = new Collection();
 
