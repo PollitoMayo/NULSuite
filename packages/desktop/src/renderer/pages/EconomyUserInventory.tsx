@@ -58,7 +58,7 @@ export default function EconomyUserInventory({ user, onBack }: Props) {
           <div className="empty-state">
             <div className="empty-icon">🎒</div>
             <p className="empty-title">Inventario vacío</p>
-            <p className="muted" style={{ fontSize: 13 }}>Añade un item manualmente o espera a que el usuario compre uno con /nul comprar.</p>
+            <p className="muted" style={{ fontSize: 13 }}>Añade un item manualmente o espera a que el usuario compre uno con /comprar.</p>
           </div>
         ) : (
           <div style={s.list}>

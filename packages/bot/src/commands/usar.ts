@@ -23,8 +23,9 @@ export function buildUsedContainer(emoji: string, name: string, remaining: numbe
     );
 }
 
-/** Red-accent V2 container for `/usar` / inventory-button failure replies. */
-export function buildUseErrorContainer(message: string): ContainerBuilder {
+/** Red-accent V2 container for failure/ephemeral-error replies across the
+ *  economy commands. */
+export function buildErrorContainer(message: string): ContainerBuilder {
   return new ContainerBuilder()
     .setAccentColor(0xed4245)
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(message));
@@ -49,7 +50,7 @@ export const topLevelCommand: TopLevelCommand = {
       .filter((it) => !focused || it.name.toLowerCase().includes(focused))
       .slice(0, 25)
       .map((it) => ({
-        name:  `${it.emoji ? it.emoji + " " : ""}${it.name} × ${it.quantity}`.slice(0, 100),
+        name:  `${it.emoji ? it.emoji + " " : ""}${it.name}`.slice(0, 100),
         value: it.id,
       }));
     await interaction.respond(filtered);
@@ -75,7 +76,7 @@ export const topLevelCommand: TopLevelCommand = {
         : T.economy.usar.itemGone;
       await interaction.reply({
         flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-        components: [buildUseErrorContainer(msg)],
+        components: [buildErrorContainer(msg)],
       });
       return;
     }

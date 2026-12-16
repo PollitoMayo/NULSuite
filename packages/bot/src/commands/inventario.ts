@@ -15,7 +15,7 @@ import {
 import { TopLevelCommand } from "../types/Command.js";
 import { getUserInventory, useItem } from "../services/economy.js";
 import { T } from "../texts.js";
-import { buildUsedContainer, buildUseErrorContainer } from "./usar.js";
+import { buildUsedContainer, buildErrorContainer } from "./usar.js";
 
 export const INVENTORY_BUTTON_PREFIX = "inv:";
 
@@ -153,7 +153,7 @@ export async function handleInventoryButton(interaction: ButtonInteraction): Pro
         : T.economy.usar.itemGone;
       await interaction.reply({
         flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-        components: [buildUseErrorContainer(msg)],
+        components: [buildErrorContainer(msg)],
       });
       return;
     }

@@ -1,46 +1,56 @@
 import {
   AutocompleteInteraction,
   ChatInputCommandInteraction,
-  EmbedBuilder,
+  ContainerBuilder,
   MessageFlags,
-  SlashCommandSubcommandBuilder,
+  SlashCommandBuilder,
+  TextDisplayBuilder,
 } from "discord.js";
-import { Command } from "../types/Command.js";
-import { grantReward, listRewards } from "../services/economy.js";
+import { TopLevelCommand } from "../types/Command.js";
+import { grantDirect, listGuildItems } from "../services/economy.js";
 import { isBotAdmin } from "../config.js";
 import { T } from "../texts.js";
+import { buildErrorContainer } from "./usar.js";
 
-export const command: Command = {
-  data: new SlashCommandSubcommandBuilder()
+const DEFAULT_ITEM_EMOJI = "📦";
+
+export const topLevelCommand: TopLevelCommand = {
+  data: new SlashCommandBuilder()
     .setName("recompensa")
     .setDescription(T.economy.recompensa.description)
-    .addStringOption((opt) =>
-      opt.setName("recompensa")
-         .setDescription(T.economy.recompensa.optionRewardDesc)
-         .setRequired(true)
-         .setAutocomplete(true),
-    )
     .addUserOption((opt) =>
       opt.setName("usuario")
          .setDescription(T.economy.recompensa.optionUserDesc)
          .setRequired(true),
+    )
+    .addIntegerOption((opt) =>
+      opt.setName("dinero")
+         .setDescription(T.economy.recompensa.optionMoneyDesc)
+         .setMinValue(1),
+    )
+    .addStringOption((opt) =>
+      opt.setName("item")
+         .setDescription(T.economy.recompensa.optionItemDesc)
+         .setAutocomplete(true),
+    )
+    .addIntegerOption((opt) =>
+      opt.setName("cantidad")
+         .setDescription(T.economy.recompensa.optionQuantityDesc)
+         .setMinValue(1)
+         .setMaxValue(100),
     ),
 
   async autocomplete(interaction: AutocompleteInteraction) {
     if (!interaction.guildId) { await interaction.respond([]); return; }
-    if (!isBotAdmin(interaction.user.id)) { await interaction.respond([]); return; }
     const focused = interaction.options.getFocused().toLowerCase();
-    const rewards = await listRewards(interaction.guildId);
-    const filtered = rewards
-      .filter((r) => !focused || r.name.toLowerCase().includes(focused))
+    const guildItems = await listGuildItems(interaction.guildId);
+    const filtered = guildItems
+      .filter((it) => !focused || it.name.toLowerCase().includes(focused))
       .slice(0, 25)
-      .map((r) => {
-        const parts: string[] = [];
-        if (r.money > 0) parts.push(`${r.money} 🪙`);
-        if (r.items.length) parts.push(`${r.items.length} items`);
-        const suffix = parts.length ? ` — ${parts.join(" · ")}` : "";
-        return { name: `${r.name}${suffix}`.slice(0, 100), value: r.id };
-      });
+      .map((it) => ({
+        name:  `${it.emoji ? it.emoji + " " : ""}${it.name}`.slice(0, 100),
+        value: it.id,
+      }));
     await interaction.respond(filtered);
   },
 
@@ -50,48 +60,67 @@ export const command: Command = {
       return;
     }
     if (!isBotAdmin(interaction.user.id)) {
-      await interaction.reply({ content: T.economy.recompensa.noPermission, flags: MessageFlags.Ephemeral });
+      await interaction.reply({
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildErrorContainer(T.economy.recompensa.noPermission)],
+      });
       return;
     }
 
-    const rewardId = interaction.options.getString("recompensa", true);
     const target   = interaction.options.getUser("usuario", true);
+    const money    = interaction.options.getInteger("dinero") ?? undefined;
+    const itemId   = interaction.options.getString("item")   ?? undefined;
+    const quantity = interaction.options.getInteger("cantidad") ?? undefined;
+
     if (target.bot) {
       await interaction.reply({ content: T.economy.recompensa.botCantReceive, flags: MessageFlags.Ephemeral });
       return;
     }
+    if (!money && !itemId) {
+      await interaction.reply({ content: T.economy.recompensa.nothingToGrant, flags: MessageFlags.Ephemeral });
+      return;
+    }
 
-    const result = await grantReward({
+    const result = await grantDirect({
       guildId:         interaction.guildId,
-      rewardId,
       targetDiscordId: target.id,
       targetUsername:  target.username,
       fromDiscordId:   interaction.user.id,
       fromUsername:    interaction.user.username,
+      money,
+      itemId,
+      itemQuantity:    quantity,
     });
 
     if (!result.ok) {
-      await interaction.reply({ content: T.economy.recompensa.rewardGone, flags: MessageFlags.Ephemeral });
+      const msg = result.reason === "ITEM_NOT_FOUND"
+        ? T.economy.recompensa.itemGone
+        : T.economy.recompensa.nothingToGrant;
+      await interaction.reply({ content: msg, flags: MessageFlags.Ephemeral });
       return;
     }
 
-    const { reward, newBalance } = result;
     const lines: string[] = [];
-    if (reward.money > 0) lines.push(T.economy.recompensa.moneyLine(reward.money));
-    for (const it of reward.items) {
-      lines.push(`${it.item.emoji || "📦"} **${it.item.name}** × ${it.quantity}`);
+    if (result.money > 0) lines.push(T.economy.recompensa.moneyLine(result.money));
+    if (result.item) {
+      lines.push(T.economy.recompensa.itemLine(
+        result.item.emoji || DEFAULT_ITEM_EMOJI,
+        result.item.name,
+        result.itemQuantity,
+      ));
     }
-    if (!lines.length) lines.push(T.economy.recompensa.emptyReward);
 
-    const embed = new EmbedBuilder()
-      .setColor(0xfaa61a)
-      .setAuthor({ name: target.username, iconURL: target.displayAvatarURL() })
-      .setTitle(T.economy.recompensa.title(reward.name))
-      .setDescription(T.economy.recompensa.deliveredTo(target.toString(), lines.join("\n")))
-      .setFooter({ text: T.economy.recompensa.footer(interaction.user.username, newBalance) });
+    const container = new ContainerBuilder()
+      .setAccentColor(0xfaa61a)
+      .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(
+          `### ${T.economy.recompensa.title(target.toString())}\n${lines.join("\n")}\n-# ${T.economy.recompensa.footer(interaction.user.username)}`,
+        ),
+      );
 
-    if (reward.description) embed.addFields({ name: T.economy.recompensa.descriptionField, value: reward.description });
-
-    await interaction.reply({ embeds: [embed] });
+    await interaction.reply({
+      flags:      MessageFlags.IsComponentsV2,
+      components: [container],
+    });
   },
 };

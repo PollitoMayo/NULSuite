@@ -433,6 +433,96 @@ export async function listRewards(guildId: string): Promise<RewardWithItems[]> {
   }));
 }
 
+export type GrantDirectResult =
+  | { ok: true;  user: User; newBalance: number; item: Item | null; itemQuantity: number; money: number }
+  | { ok: false; reason: "ITEM_NOT_FOUND" | "NOTHING_TO_GRANT" };
+
+/** Direct money/item grant from an admin to a user. Unlike `grantReward`, this
+ *  doesn't reference a predefined `rewards` row — the transaction is logged as
+ *  kind `REWARD` with `rewardId: null`. */
+export async function grantDirect(args: {
+  guildId:         string;
+  targetDiscordId: string;
+  targetUsername:  string;
+  fromDiscordId:   string;
+  fromUsername:    string;
+  money?:          number;
+  itemId?:         string;
+  itemQuantity?:   number;
+}): Promise<GrantDirectResult> {
+  const money        = Math.max(0, Math.floor(args.money ?? 0));
+  const itemQuantity = args.itemId ? Math.max(1, Math.floor(args.itemQuantity ?? 1)) : 0;
+  if (money <= 0 && !args.itemId) return { ok: false, reason: "NOTHING_TO_GRANT" };
+
+  let item: Item | null = null;
+  if (args.itemId) {
+    const [row] = await db
+      .select()
+      .from(items)
+      .where(and(eq(items.id, args.itemId), eq(items.guildId, args.guildId)))
+      .limit(1);
+    if (!row) return { ok: false, reason: "ITEM_NOT_FOUND" };
+    item = row;
+  }
+
+  const user = await getOrCreateUser(args.guildId, args.targetDiscordId, args.targetUsername);
+
+  const newBalance = await db.transaction(async (tx) => {
+    let balance = user.money;
+    if (money > 0) {
+      const [updated] = await tx
+        .update(users)
+        .set({ money: user.money + money, updatedAt: sql`now()` })
+        .where(eq(users.id, user.id))
+        .returning();
+      balance = updated.money;
+      await tx.insert(economyTransactions).values({
+        guildId:       args.guildId,
+        userId:        user.id,
+        kind:          "REWARD",
+        moneyDelta:    money,
+        fromDiscordId: args.fromDiscordId,
+        fromUsername:  args.fromUsername,
+        note:          "Dinero",
+      });
+    }
+
+    if (item) {
+      const [existing] = await tx
+        .select()
+        .from(inventory)
+        .where(and(eq(inventory.userId, user.id), eq(inventory.itemId, item.id)))
+        .limit(1);
+      if (existing) {
+        await tx
+          .update(inventory)
+          .set({ quantity: existing.quantity + itemQuantity })
+          .where(eq(inventory.id, existing.id));
+      } else {
+        await tx.insert(inventory).values({
+          userId:   user.id,
+          itemId:   item.id,
+          quantity: itemQuantity,
+        });
+      }
+      await tx.insert(economyTransactions).values({
+        guildId:       args.guildId,
+        userId:        user.id,
+        kind:          "REWARD",
+        itemId:        item.id,
+        itemQuantity,
+        fromDiscordId: args.fromDiscordId,
+        fromUsername:  args.fromUsername,
+        note:          item.name,
+      });
+    }
+
+    return balance;
+  });
+
+  return { ok: true, user, newBalance, item, itemQuantity, money };
+}
+
 export type GrantRewardResult =
   | { ok: true;  reward: RewardWithItems; user: User; newBalance: number }
   | { ok: false; reason: "REWARD_NOT_FOUND" };

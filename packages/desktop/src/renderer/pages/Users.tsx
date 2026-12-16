@@ -79,7 +79,7 @@ export default function Users({ onCharacters, onInventory, onHistory }: Props) {
             <div className="empty-icon">👥</div>
             <p className="empty-title">No hay usuarios registrados</p>
             <p className="muted" style={{ fontSize: 13 }}>
-              Los usuarios se registran automáticamente al usar /chambear o /nul crime.
+              Los usuarios se registran automáticamente al usar /chambear o /crimen.
               También puedes añadirlos manualmente.
             </p>
           </div>

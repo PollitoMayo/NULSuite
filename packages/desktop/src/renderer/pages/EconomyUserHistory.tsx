@@ -66,7 +66,7 @@ export default function EconomyUserHistory({ user, onBack }: Props) {
             <div className="empty-icon">📜</div>
             <p className="empty-title">Sin actividad todavía</p>
             <p className="muted" style={{ fontSize: 13 }}>
-              Acá aparecerán los movimientos (/chambear, /nul crime, comprar, usar, recompensa).
+              Acá aparecerán los movimientos (/chambear, /crimen, /comprar, /usar, /recompensa).
             </p>
           </div>
         ) : (

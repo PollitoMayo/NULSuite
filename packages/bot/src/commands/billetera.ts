@@ -10,8 +10,8 @@ import { T } from "../texts.js";
 
 export const topLevelCommand: TopLevelCommand = {
   data: new SlashCommandBuilder()
-    .setName("balance")
-    .setDescription(T.economy.balance.description),
+    .setName("billetera")
+    .setDescription(T.economy.billetera.description),
 
   async execute(interaction: ChatInputCommandInteraction) {
     if (!interaction.guildId) {
@@ -28,12 +28,12 @@ export const topLevelCommand: TopLevelCommand = {
       .setAuthor({ name: target.username, iconURL: target.displayAvatarURL() })
       .addFields(
         {
-          name:  T.economy.balance.rankField,
-          value: rank !== null ? T.economy.balance.rank(rank) : T.economy.balance.unranked,
+          name:  T.economy.billetera.rankField,
+          value: rank !== null ? T.economy.billetera.rank(rank) : T.economy.billetera.unranked,
         },
         {
-          name:  T.economy.balance.moneyField,
-          value: T.economy.balance.money(user.money),
+          name:  T.economy.billetera.moneyField,
+          value: T.economy.billetera.money(user.money),
         },
       );
 

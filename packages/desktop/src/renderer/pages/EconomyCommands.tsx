@@ -18,7 +18,7 @@ type Tab = "INFO" | EconomyCommandKind;
 const TABS: { id: Tab; label: string }[] = [
   { id: "INFO",  label: "/info" },
   { id: "WORK",  label: "/chambear" },
-  { id: "CRIME", label: "/nul crime" },
+  { id: "CRIME", label: "/crimen" },
 ];
 
 export default function EconomyCommands() {

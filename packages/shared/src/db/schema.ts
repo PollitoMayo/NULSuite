@@ -138,7 +138,7 @@ export type NewTurnAction     = typeof turnActions.$inferInsert;
 
 // ──────────────────────────────────────────────────────────────────────────
 // Economy (unbelievaboat-style): users with money, items, inventory, and
-// configurable /work + /crime commands. All rows scoped by guildId so the
+// configurable /chambear + /crimen commands. All rows scoped by guildId so the
 // same bot can run in multiple Discord servers without data bleeding.
 // ──────────────────────────────────────────────────────────────────────────
 
@@ -289,7 +289,7 @@ export const economyTransactions = pgTable(
   },
 );
 
-/** Named reward bundles an admin can grant via /nul recompensa. Money goes
+/** Named reward bundles an admin can grant via /recompensa. Money goes
  *  straight onto the user; items in `rewardItems` are added to inventory. */
 export const rewards = pgTable(
   "rewards",
@@ -322,7 +322,7 @@ export const rewardItems = pgTable(
 
 // ──────────────────────────────────────────────────────────────────────────
 // /info command: configurable pool of messages (Discord markdown supported)
-// that /info and /nul info pick from at random. Scoped by guildId.
+// that /info picks from at random. Scoped by guildId.
 // ──────────────────────────────────────────────────────────────────────────
 
 export const infoTexts = pgTable(

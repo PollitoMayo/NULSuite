@@ -300,7 +300,7 @@ export const T = {
       reminderPromise:      (dueUnix: number) =>
         `✅ Te avisaré por DM <t:${dueUnix}:R> cuando puedas usar \`/crimen\` de nuevo.`,
     },
-    balance: {
+    billetera: {
       description:  "Muestra tu dinero",
       rankField:    "Lugar en el ranking",
       moneyField:   "Dinero",
@@ -356,23 +356,24 @@ export const T = {
       notOwned:      "Ya no tienes ese item en tu inventario.",
     },
     recompensa: {
-      description:      "Entrega una recompensa a un usuario (solo moderadores)",
-      optionRewardDesc: "Recompensa a entregar",
-      optionUserDesc:   "Usuario que recibirá la recompensa",
-      noPermission:     "No tienes permiso para entregar recompensas.",
-      botCantReceive:   "Los bots no pueden recibir recompensas.",
-      rewardGone:       "Esa recompensa ya no existe.",
-      title:            (name: string) => `🎁 ${name}`,
-      deliveredTo:      (target: string, lines: string) => `${target} ha recibido:\n${lines}`,
-      moneyLine:        (money: number) => `🪙 **${money}** monedas`,
-      emptyReward:      "_(esta recompensa no tiene contenido)_",
-      footer:           (deliverer: string, balance: number) =>
-        `Entregada por ${deliverer} · Balance: ${balance} 🪙`,
-      descriptionField: "Descripción",
+      description:        "Entrega dinero o un item a un usuario (solo moderadores)",
+      optionUserDesc:     "Usuario que recibirá la recompensa",
+      optionMoneyDesc:    "Cantidad de dinero a entregar",
+      optionItemDesc:     "Item a entregar",
+      optionQuantityDesc: "Cantidad del item (por defecto, 1)",
+      noPermission:       "No tienes permiso para entregar recompensas.",
+      botCantReceive:     "Los bots no pueden recibir recompensas.",
+      itemGone:           "Ese item ya no existe.",
+      nothingToGrant:     "Debes especificar `dinero` o `item` (al menos uno).",
+      title:              (target: string) => `🎁 Recompensa para ${target}`,
+      moneyLine:          (money: number) => `🪙 **${money.toLocaleString("es-CL")}** monedas`,
+      itemLine:           (emoji: string, name: string, quantity: number) =>
+        `${emoji} **${name}** × ${quantity}`,
+      footer:             (deliverer: string) => `Entregada por ${deliverer}`,
     },
     ranking: {
-      description:  "Muestra la tabla de clasificación de usuarios por dinero",
-      title:        "Tabla de clasificación",
+      description:  "Muestra el ranking de usuarios por dinero",
+      title:        "Ranking de usuarios",
       line:         (rank: number, username: string, money: number) =>
         `${rank}. ${username} • 🪙 ${money.toLocaleString("es-CL")}`,
       pageFooter:   (page: number, totalPages: number, viewerRank: number | null) => {

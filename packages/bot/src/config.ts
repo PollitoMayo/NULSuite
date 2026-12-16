@@ -37,11 +37,10 @@ export const LEGACY_COMMANDS_ENABLED =
 export const LEGACY_COMMAND_FILES = new Set([
   "batalla.ts",      "batalla.js",
   "battle-end.ts",   "battle-end.js",
-  "recompensa.ts",   "recompensa.js",
 ]);
 
 /** Discord IDs (CSV) authorized to execute moderator-only commands like
- *  /nul recompensa. Empty set means no one is allowed. */
+ *  /recompensa. Empty set means no one is allowed. */
 export const BOT_ADMIN_IDS = new Set(
   (process.env.BOT_ADMIN_IDS ?? "")
     .split(",")

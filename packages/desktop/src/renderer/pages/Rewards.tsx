@@ -54,7 +54,7 @@ export default function Rewards() {
             <div className="empty-icon">🎁</div>
             <p className="empty-title">Sin recompensas</p>
             <p className="muted" style={{ fontSize: 13 }}>
-              Crea una recompensa para entregarla con <code>/nul recompensa</code> en Discord.
+              Crea una recompensa para entregarla con <code>/recompensa</code> en Discord.
             </p>
           </div>
         ) : (
