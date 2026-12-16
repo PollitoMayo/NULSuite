@@ -18,8 +18,12 @@ if (!token) throw new Error("DISCORD_TOKEN is not set in environment variables."
 const client = new ExtendedClient();
 
 (async () => {
-  await runMigrations();
-  console.log("[DB] Migrations up to date.");
+  if (process.env.SKIP_MIGRATIONS === "1") {
+    console.log("[DB] SKIP_MIGRATIONS=1 — skipping migrator (read/write-only role).");
+  } else {
+    await runMigrations();
+    console.log("[DB] Migrations up to date.");
+  }
   await loadCommands(client);
   await loadEvents(client);
   await client.login(token);

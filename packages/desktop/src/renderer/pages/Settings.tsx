@@ -1,15 +1,32 @@
 import { FormEvent, useState } from "react";
-import { getGuildId, setGuildId } from "../hooks/useGuildId.js";
+import { getGuildId, setGuildId, useGuildId } from "../hooks/useGuildId.js";
+
+const PRESETS = [
+  { id: "419723318342582282",  label: "B.E.L.L ( DEV )" },
+  { id: "1561587115299573871", label: "B.E.L.L ( QA - Coffee Break )" },
+  { id: "1409746136490840067", label: "B.E.L.L ( Nul )" },
+] as const;
 
 export default function Settings() {
+  const currentId         = useGuildId();
   const [value, setValue] = useState(getGuildId());
   const [msg, setMsg]     = useState<string | null>(null);
+
+  function flash(text: string) {
+    setMsg(text);
+    setTimeout(() => setMsg(null), 2000);
+  }
+
+  function pick(id: string, label: string) {
+    setGuildId(id);
+    setValue(id);
+    flash(`Guild ID cambiado a ${label}.`);
+  }
 
   function save(e: FormEvent) {
     e.preventDefault();
     setGuildId(value);
-    setMsg(value.trim() ? "Guardado." : "Guild ID eliminado.");
-    setTimeout(() => setMsg(null), 2000);
+    flash(value.trim() ? "Guardado." : "Guild ID eliminado.");
   }
 
   return (
@@ -21,7 +38,44 @@ export default function Settings() {
         </div>
       </div>
 
-      <div style={{ flex: 1, overflowY: "auto", padding: "24px 28px" }}>
+      <div style={{ flex: 1, overflowY: "auto", padding: "24px 28px", display: "flex", flexDirection: "column", gap: 20 }}>
+        <section
+          style={{
+            background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 10,
+            padding: 20, display: "flex", flexDirection: "column", gap: 14, maxWidth: 560,
+          }}
+        >
+          <h3 style={{ margin: 0 }}>Seleccionar bot</h3>
+          <p className="muted" style={{ fontSize: 13, margin: 0 }}>
+            Cambia rápido entre los guilds de los tres entornos del bot. El panel se filtra por este guild.
+          </p>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {PRESETS.map((p) => {
+              const active = p.id === currentId;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => pick(p.id, p.label)}
+                  style={{
+                    display: "flex", alignItems: "center", justifyContent: "space-between",
+                    padding: "10px 14px", borderRadius: 8,
+                    border: `1px solid ${active ? "var(--primary, #5865F2)" : "var(--border)"}`,
+                    background: active ? "var(--primary-soft, rgba(88,101,242,0.12))" : "transparent",
+                    cursor: "pointer", fontSize: 14, textAlign: "left",
+                  }}
+                >
+                  <span>{p.label}</span>
+                  <span style={{ fontFamily: "monospace", fontSize: 12, color: "var(--text-muted)" }}>
+                    {active ? "● activo" : p.id}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         <form
           onSubmit={save}
           style={{
@@ -29,11 +83,10 @@ export default function Settings() {
             padding: 20, display: "flex", flexDirection: "column", gap: 14, maxWidth: 560,
           }}
         >
-          <h3 style={{ margin: 0 }}>Guild ID de Discord</h3>
+          <h3 style={{ margin: 0 }}>Guild ID manual</h3>
           <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-            El ID numérico del servidor de Discord donde opera el bot. Todas las vistas de Economía
-            (usuarios, items, comandos) se filtran por este guild. Para copiarlo, activa el Modo
-            Desarrollador en Discord, haz click derecho sobre el servidor → <em>Copiar ID del servidor</em>.
+            Para apuntar a un servidor que no está en la lista. Activa el Modo Desarrollador en Discord,
+            click derecho sobre el servidor → <em>Copiar ID del servidor</em>.
           </p>
 
           <div>
