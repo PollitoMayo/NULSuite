@@ -6,7 +6,9 @@ import Abilities from "./pages/Abilities.js";
 import Moves from "./pages/Moves.js";
 import Archetypes from "./pages/Archetypes.js";
 import Items from "./pages/Items.js";
+import Rewards from "./pages/Rewards.js";
 import EconomyUserInventory from "./pages/EconomyUserInventory.js";
+import EconomyUserHistory from "./pages/EconomyUserHistory.js";
 import EconomyCommands from "./pages/EconomyCommands.js";
 import Settings from "./pages/Settings.js";
 import UpdateBanner from "./components/UpdateBanner.js";
@@ -19,7 +21,9 @@ type View =
   | { page: "moves" }
   | { page: "archetypes" }
   | { page: "items" }
+  | { page: "rewards" }
   | { page: "economy-user-inventory"; user: User }
+  | { page: "economy-user-history";   user: User }
   | { page: "bell" }
   | { page: "settings" }
   | { page: "user-characters"; user: User };
@@ -32,6 +36,7 @@ const NAV = [
   { id: "moves",             label: "Movimientos", icon: "🥊" },
   { id: "archetypes",        label: "Arquetipos",  icon: "🛡️" },
   { id: "items",             label: "Items",       icon: "💰" },
+  { id: "rewards",           label: "Recompensas", icon: "🎁" },
   { id: "settings",          label: "Ajustes",     icon: "🔧" },
 ] as const;
 
@@ -49,6 +54,7 @@ export default function App() {
   const activeNav =
     view.page === "user-characters"         ? "users"
   : view.page === "economy-user-inventory"  ? "users"
+  : view.page === "economy-user-history"    ? "users"
   : view.page;
 
   function renderContent() {
@@ -57,8 +63,12 @@ export default function App() {
     if (view.page === "moves")      return <Moves />;
     if (view.page === "archetypes") return <Archetypes />;
     if (view.page === "items")              return <Items />;
+    if (view.page === "rewards")            return <Rewards />;
     if (view.page === "economy-user-inventory") {
       return <EconomyUserInventory user={view.user} onBack={() => setView({ page: "users" })} />;
+    }
+    if (view.page === "economy-user-history") {
+      return <EconomyUserHistory user={view.user} onBack={() => setView({ page: "users" })} />;
     }
     if (view.page === "bell")               return <EconomyCommands />;
     if (view.page === "settings")           return <Settings />;
@@ -75,6 +85,7 @@ export default function App() {
       <Users
         onCharacters={(user) => setView({ page: "user-characters", user })}
         onInventory={(user)  => setView({ page: "economy-user-inventory", user })}
+        onHistory={(user)    => setView({ page: "economy-user-history", user })}
       />
     );
   }

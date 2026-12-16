@@ -9,6 +9,7 @@ export type User = EconomyUserDto;
 interface Props {
   onCharacters: (user: EconomyUserDto) => void;
   onInventory:  (user: EconomyUserDto) => void;
+  onHistory:    (user: EconomyUserDto) => void;
 }
 
 const AVATAR_COLORS = ["#5865f2", "#3ba55c", "#faa61a", "#ed4245", "#eb459e", "#00b0f4"];
@@ -18,7 +19,7 @@ function avatarColor(str: string): string {
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
 }
 
-export default function Users({ onCharacters, onInventory }: Props) {
+export default function Users({ onCharacters, onInventory, onHistory }: Props) {
   const guildId = useGuildId();
   const { data, loading, error, call } = useApi<EconomyUserDto[]>();
   const [showAdd,   setShowAdd]   = useState(false);
@@ -78,7 +79,7 @@ export default function Users({ onCharacters, onInventory }: Props) {
             <div className="empty-icon">👥</div>
             <p className="empty-title">No hay usuarios registrados</p>
             <p className="muted" style={{ fontSize: 13 }}>
-              Los usuarios se registran automáticamente al usar /nul work o /nul crime.
+              Los usuarios se registran automáticamente al usar /chambear o /nul crime.
               También puedes añadirlos manualmente.
             </p>
           </div>
@@ -106,6 +107,7 @@ export default function Users({ onCharacters, onInventory }: Props) {
                   </div>
                   <div className="user-card-actions">
                     <button className="icon-btn" data-tooltip="Inventario" onClick={(e) => { e.stopPropagation(); onInventory(user); }}>🎒</button>
+                    <button className="icon-btn" data-tooltip="Historial" onClick={(e) => { e.stopPropagation(); onHistory(user); }}>📜</button>
                     <button className="icon-btn" data-tooltip="Dar / Quitar dinero" onClick={(e) => { e.stopPropagation(); setAdjusting(user); }}>💰</button>
                     <button className="icon-btn" data-tooltip={user.active ? "Desactivar" : "Activar"} onClick={(e) => { e.stopPropagation(); toggleActive(user); }}>
                       {user.active ? "💤" : "✅"}

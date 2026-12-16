@@ -1,26 +1,54 @@
 import type { FastifyInstance } from "fastify";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   users,
   items,
   inventory,
   economyCommands,
   economyCommandTexts,
+  economyTransactions,
   infoTexts,
+  rewards,
+  rewardItems,
   type ApiResponse,
   type EconomyCommandBundleDto,
   type EconomyCommandConfigRequest,
   type EconomyCommandKind,
   type EconomyCommandTextRequest,
   type EconomyOutcome,
+  type EconomyTransactionDto,
   type EconomyUserCreateRequest,
   type EconomyUserUpdateRequest,
   type InfoTextRequest,
   type InventoryMutationRequest,
   type ItemDto,
   type ItemRequest,
+  type RewardDto,
+  type RewardRequest,
 } from "@nul/shared";
 import { db } from "../db/client.js";
+
+function itemToDto(it: {
+  id:          string;
+  guildId:     string;
+  name:        string;
+  description: string;
+  emoji:       string;
+  price:       number;
+  createdAt:   Date;
+  updatedAt:   Date;
+}): ItemDto {
+  return {
+    id:          it.id,
+    guildId:     it.guildId,
+    name:        it.name,
+    description: it.description,
+    emoji:       it.emoji,
+    price:       it.price,
+    createdAt:   it.createdAt.toISOString(),
+    updatedAt:   it.updatedAt.toISOString(),
+  };
+}
 
 /** Defaults inserted the first time an admin opens the config page for a kind. */
 const DEFAULT_CONFIG: Record<EconomyCommandKind, EconomyCommandConfigRequest> = {
@@ -293,6 +321,204 @@ export default async function economyRoutes(app: FastifyInstance) {
       return reply.send({ success: true } satisfies ApiResponse<void>);
     },
   );
+
+  // ──────── REWARDS ────────
+
+  async function loadRewardDto(guildId: string, rewardId: string): Promise<RewardDto | null> {
+    const [reward] = await db
+      .select()
+      .from(rewards)
+      .where(and(eq(rewards.guildId, guildId), eq(rewards.id, rewardId)))
+      .limit(1);
+    if (!reward) return null;
+    const itemRows = await db
+      .select({
+        id:       rewardItems.id,
+        itemId:   rewardItems.itemId,
+        quantity: rewardItems.quantity,
+        item:     items,
+      })
+      .from(rewardItems)
+      .innerJoin(items, eq(rewardItems.itemId, items.id))
+      .where(eq(rewardItems.rewardId, reward.id));
+    return {
+      id:          reward.id,
+      guildId:     reward.guildId,
+      name:        reward.name,
+      description: reward.description,
+      money:       reward.money,
+      items:       itemRows
+        .sort((a, b) => a.item.name.localeCompare(b.item.name))
+        .map((r) => ({ id: r.id, itemId: r.itemId, quantity: r.quantity, item: itemToDto(r.item) })),
+      createdAt:   reward.createdAt.toISOString(),
+      updatedAt:   reward.updatedAt.toISOString(),
+    };
+  }
+
+  async function loadRewardsDto(guildId: string): Promise<RewardDto[]> {
+    const rewardRows = await db
+      .select()
+      .from(rewards)
+      .where(eq(rewards.guildId, guildId))
+      .orderBy(asc(rewards.name));
+    if (!rewardRows.length) return [];
+    const itemRows = await db
+      .select({
+        id:       rewardItems.id,
+        rewardId: rewardItems.rewardId,
+        itemId:   rewardItems.itemId,
+        quantity: rewardItems.quantity,
+        item:     items,
+      })
+      .from(rewardItems)
+      .innerJoin(items, eq(rewardItems.itemId, items.id))
+      .where(inArray(rewardItems.rewardId, rewardRows.map((r) => r.id)));
+    const byReward = new Map<string, RewardDto["items"]>();
+    for (const row of itemRows) {
+      const bucket = byReward.get(row.rewardId) ?? [];
+      bucket.push({ id: row.id, itemId: row.itemId, quantity: row.quantity, item: itemToDto(row.item) });
+      byReward.set(row.rewardId, bucket);
+    }
+    return rewardRows.map((r) => ({
+      id:          r.id,
+      guildId:     r.guildId,
+      name:        r.name,
+      description: r.description,
+      money:       r.money,
+      items:       (byReward.get(r.id) ?? []).sort((a, b) => a.item!.name.localeCompare(b.item!.name)),
+      createdAt:   r.createdAt.toISOString(),
+      updatedAt:   r.updatedAt.toISOString(),
+    }) satisfies RewardDto);
+  }
+
+  app.get<{ Querystring: { guildId?: string } }>("/economy/rewards", auth, async (req, reply) => {
+    const { guildId } = req.query;
+    if (!guildId) return reply.code(400).send({ success: false, error: "guildId is required" });
+    const data = await loadRewardsDto(guildId);
+    return reply.send({ success: true, data } satisfies ApiResponse<RewardDto[]>);
+  });
+
+  app.post("/economy/rewards", auth, async (req, reply) => {
+    const body = req.body as RewardRequest;
+    if (!body.guildId || !body.name?.trim()) {
+      return reply.code(400).send({ success: false, error: "guildId y name son obligatorios" });
+    }
+    const [reward] = await db
+      .insert(rewards)
+      .values({
+        guildId:     body.guildId,
+        name:        body.name.trim(),
+        description: body.description ?? "",
+        money:       Math.max(0, body.money ?? 0),
+      })
+      .returning();
+    for (const entry of body.items ?? []) {
+      if (!entry.itemId || entry.quantity <= 0) continue;
+      await db.insert(rewardItems).values({
+        rewardId: reward.id,
+        itemId:   entry.itemId,
+        quantity: entry.quantity,
+      });
+    }
+    const data = await loadRewardDto(body.guildId, reward.id);
+    return reply.code(201).send({ success: true, data } satisfies ApiResponse<RewardDto | null>);
+  });
+
+  app.put<{ Params: { id: string } }>("/economy/rewards/:id", auth, async (req, reply) => {
+    const { id } = req.params;
+    const body = req.body as RewardRequest;
+    const [current] = await db.select().from(rewards).where(eq(rewards.id, id)).limit(1);
+    if (!current) return reply.code(404).send({ success: false, error: "Recompensa no encontrada" });
+
+    await db
+      .update(rewards)
+      .set({
+        name:        body.name?.trim() ?? current.name,
+        description: body.description ?? current.description,
+        money:       Math.max(0, body.money ?? current.money),
+        updatedAt:   sql`now()`,
+      })
+      .where(eq(rewards.id, id));
+
+    await db.delete(rewardItems).where(eq(rewardItems.rewardId, id));
+    for (const entry of body.items ?? []) {
+      if (!entry.itemId || entry.quantity <= 0) continue;
+      await db.insert(rewardItems).values({
+        rewardId: id,
+        itemId:   entry.itemId,
+        quantity: entry.quantity,
+      });
+    }
+    const data = await loadRewardDto(current.guildId, id);
+    return reply.send({ success: true, data } satisfies ApiResponse<RewardDto | null>);
+  });
+
+  app.delete<{ Params: { id: string } }>("/economy/rewards/:id", auth, async (req, reply) => {
+    const result = await db.delete(rewards).where(eq(rewards.id, req.params.id)).returning({ id: rewards.id });
+    if (!result.length) return reply.code(404).send({ success: false, error: "Recompensa no encontrada" });
+    return reply.send({ success: true } satisfies ApiResponse<void>);
+  });
+
+  // ──────── HISTORY (admin-only view) ────────
+
+  app.get<{
+    Params:      { id: string };
+    Querystring: { limit?: string; offset?: string };
+  }>("/economy/users/:id/history", auth, async (req, reply) => {
+    const { id } = req.params;
+    const limit  = Math.min(200, Math.max(1, parseInt(req.query.limit  ?? "50", 10)));
+    const offset = Math.max(0, parseInt(req.query.offset ?? "0",  10));
+
+    const [rows, [countRow]] = await Promise.all([
+      db
+        .select({
+          id:            economyTransactions.id,
+          guildId:       economyTransactions.guildId,
+          userId:        economyTransactions.userId,
+          kind:          economyTransactions.kind,
+          moneyDelta:    economyTransactions.moneyDelta,
+          itemId:        economyTransactions.itemId,
+          itemQuantity:  economyTransactions.itemQuantity,
+          rewardId:      economyTransactions.rewardId,
+          fromDiscordId: economyTransactions.fromDiscordId,
+          fromUsername:  economyTransactions.fromUsername,
+          note:          economyTransactions.note,
+          createdAt:     economyTransactions.createdAt,
+          item:          items,
+        })
+        .from(economyTransactions)
+        .leftJoin(items, eq(economyTransactions.itemId, items.id))
+        .where(eq(economyTransactions.userId, id))
+        .orderBy(desc(economyTransactions.createdAt))
+        .limit(limit)
+        .offset(offset),
+      db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(economyTransactions)
+        .where(eq(economyTransactions.userId, id)),
+    ]);
+
+    const data: EconomyTransactionDto[] = rows.map((r) => ({
+      id:            r.id,
+      guildId:       r.guildId,
+      userId:        r.userId,
+      kind:          r.kind,
+      moneyDelta:    r.moneyDelta,
+      itemId:        r.itemId,
+      itemQuantity:  r.itemQuantity,
+      rewardId:      r.rewardId,
+      fromDiscordId: r.fromDiscordId,
+      fromUsername:  r.fromUsername,
+      note:          r.note,
+      createdAt:     r.createdAt.toISOString(),
+      item:          r.item ? itemToDto(r.item) : undefined,
+    }));
+
+    return reply.send({
+      success: true,
+      data: { rows: data, total: countRow?.n ?? 0, limit, offset },
+    });
+  });
 
   // ──────── INFO TEXTS (/info pool) ────────
 

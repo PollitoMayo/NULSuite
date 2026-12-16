@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   users,
   items,
@@ -6,9 +6,13 @@ import {
   economyCommands,
   economyCommandTexts,
   economyCooldowns,
+  economyTransactions,
+  rewards,
+  rewardItems,
   type EconomyCommandKind,
   type EconomyOutcome,
   type Item,
+  type TransactionKind,
   type User,
 } from "@nul/shared";
 import { db } from "../db/client.js";
@@ -142,20 +146,33 @@ export async function runEconomyCommand(args: {
 
   const delta = succeeded ? amount : -amount;
   const nextBalance = Math.max(0, user.money + delta);
-  const [updated] = await db
-    .update(users)
-    .set({ money: nextBalance, updatedAt: sql`now()` })
-    .where(eq(users.id, user.id))
-    .returning();
 
-  if (cd) {
-    await db
-      .update(economyCooldowns)
-      .set({ lastUsedAt: sql`now()` })
-      .where(eq(economyCooldowns.id, cd.id));
-  } else {
-    await db.insert(economyCooldowns).values({ userId: user.id, kind: args.kind });
-  }
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(users)
+      .set({ money: nextBalance, updatedAt: sql`now()` })
+      .where(eq(users.id, user.id))
+      .returning();
+
+    if (cd) {
+      await tx
+        .update(economyCooldowns)
+        .set({ lastUsedAt: sql`now()` })
+        .where(eq(economyCooldowns.id, cd.id));
+    } else {
+      await tx.insert(economyCooldowns).values({ userId: user.id, kind: args.kind });
+    }
+
+    await tx.insert(economyTransactions).values({
+      guildId:    args.guildId,
+      userId:     user.id,
+      kind:       args.kind,
+      moneyDelta: delta,
+      note:       outcome === "SUCCESS" ? "Éxito" : "Fracaso",
+    });
+
+    return row;
+  });
 
   return {
     outcome,
@@ -210,32 +227,46 @@ export async function buyItem(args: {
     return { ok: false, reason: "INSUFFICIENT_FUNDS", need: item.price, have: user.money };
   }
 
-  const [updated] = await db
-    .update(users)
-    .set({ money: user.money - item.price, updatedAt: sql`now()` })
-    .where(eq(users.id, user.id))
-    .returning();
+  const { updated, quantity } = await db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(users)
+      .set({ money: user.money - item.price, updatedAt: sql`now()` })
+      .where(eq(users.id, user.id))
+      .returning();
 
-  const [existing] = await db
-    .select()
-    .from(inventory)
-    .where(and(eq(inventory.userId, user.id), eq(inventory.itemId, item.id)))
-    .limit(1);
-  let quantity: number;
-  if (existing) {
-    const [row] = await db
-      .update(inventory)
-      .set({ quantity: existing.quantity + 1 })
-      .where(eq(inventory.id, existing.id))
-      .returning();
-    quantity = row.quantity;
-  } else {
-    const [row] = await db
-      .insert(inventory)
-      .values({ userId: user.id, itemId: item.id, quantity: 1 })
-      .returning();
-    quantity = row.quantity;
-  }
+    const [existing] = await tx
+      .select()
+      .from(inventory)
+      .where(and(eq(inventory.userId, user.id), eq(inventory.itemId, item.id)))
+      .limit(1);
+    let quantity: number;
+    if (existing) {
+      const [row] = await tx
+        .update(inventory)
+        .set({ quantity: existing.quantity + 1 })
+        .where(eq(inventory.id, existing.id))
+        .returning();
+      quantity = row.quantity;
+    } else {
+      const [row] = await tx
+        .insert(inventory)
+        .values({ userId: user.id, itemId: item.id, quantity: 1 })
+        .returning();
+      quantity = row.quantity;
+    }
+
+    await tx.insert(economyTransactions).values({
+      guildId:      args.guildId,
+      userId:       user.id,
+      kind:         "BUY",
+      moneyDelta:   -item.price,
+      itemId:       item.id,
+      itemQuantity: 1,
+      note:         item.name,
+    });
+
+    return { updated, quantity };
+  });
 
   return { ok: true, item, newBalance: updated.money, quantity };
 }
@@ -266,11 +297,23 @@ export async function useItem(args: {
   if (!entry || entry.quantity <= 0) return { ok: false, reason: "NOT_OWNED" };
 
   const remaining = entry.quantity - 1;
-  if (remaining <= 0) {
-    await db.delete(inventory).where(eq(inventory.id, entry.id));
-  } else {
-    await db.update(inventory).set({ quantity: remaining }).where(eq(inventory.id, entry.id));
-  }
+
+  await db.transaction(async (tx) => {
+    if (remaining <= 0) {
+      await tx.delete(inventory).where(eq(inventory.id, entry.id));
+    } else {
+      await tx.update(inventory).set({ quantity: remaining }).where(eq(inventory.id, entry.id));
+    }
+    await tx.insert(economyTransactions).values({
+      guildId:      args.guildId,
+      userId:       user.id,
+      kind:         "USE",
+      itemId:       item.id,
+      itemQuantity: 1,
+      note:         item.name,
+    });
+  });
+
   return { ok: true, item, remaining };
 }
 
@@ -299,6 +342,26 @@ export async function getCooldownDueAt(
   return dueAt > Date.now() ? dueAt : null;
 }
 
+/** 1-based rank of a user in the guild leaderboard. Returns null if the user
+ *  is inactive or not present (e.g. brand-new row yet to be created). Ties on
+ *  money are broken by username (asc) to match `getLeaderboardPage`. */
+export async function getUserRank(
+  guildId:   string,
+  discordId: string,
+): Promise<number | null> {
+  const result = await db.execute<{ rank: number }>(sql`
+    with ranked as (
+      select
+        discord_id,
+        row_number() over (order by money desc, username asc) as rank
+      from users
+      where guild_id = ${guildId} and active = true
+    )
+    select rank::int as rank from ranked where discord_id = ${discordId}
+  `);
+  return result.rows[0]?.rank ?? null;
+}
+
 export async function getLeaderboardPage(
   guildId: string,
   offset:  number,
@@ -316,6 +379,195 @@ export async function getLeaderboardPage(
     db
       .select({ n: sql<number>`count(*)::int` })
       .from(users)
+      .where(whereClause),
+  ]);
+  return { rows, total: countRow?.n ?? 0 };
+}
+
+export type RewardWithItems = {
+  id:          string;
+  guildId:     string;
+  name:        string;
+  description: string;
+  money:       number;
+  items:       Array<{ id: string; itemId: string; quantity: number; item: Item }>;
+  createdAt:   Date;
+  updatedAt:   Date;
+};
+
+export async function listRewards(guildId: string): Promise<RewardWithItems[]> {
+  const rewardRows = await db
+    .select()
+    .from(rewards)
+    .where(eq(rewards.guildId, guildId))
+    .orderBy(asc(rewards.name));
+  if (!rewardRows.length) return [];
+
+  const itemRows = await db
+    .select({
+      id:       rewardItems.id,
+      rewardId: rewardItems.rewardId,
+      itemId:   rewardItems.itemId,
+      quantity: rewardItems.quantity,
+      item:     items,
+    })
+    .from(rewardItems)
+    .innerJoin(items, eq(rewardItems.itemId, items.id))
+    .where(inArray(rewardItems.rewardId, rewardRows.map((r) => r.id)));
+
+  const byReward = new Map<string, RewardWithItems["items"]>();
+  for (const row of itemRows) {
+    const bucket = byReward.get(row.rewardId) ?? [];
+    bucket.push({ id: row.id, itemId: row.itemId, quantity: row.quantity, item: row.item });
+    byReward.set(row.rewardId, bucket);
+  }
+
+  return rewardRows.map((r) => ({
+    ...r,
+    items: (byReward.get(r.id) ?? []).sort((a, b) => a.item.name.localeCompare(b.item.name)),
+  }));
+}
+
+export type GrantRewardResult =
+  | { ok: true;  reward: RewardWithItems; user: User; newBalance: number }
+  | { ok: false; reason: "REWARD_NOT_FOUND" };
+
+export async function grantReward(args: {
+  guildId:        string;
+  rewardId:       string;
+  targetDiscordId: string;
+  targetUsername:  string;
+  fromDiscordId:   string;
+  fromUsername:    string;
+}): Promise<GrantRewardResult> {
+  const all = await listRewards(args.guildId);
+  const reward = all.find((r) => r.id === args.rewardId);
+  if (!reward) return { ok: false, reason: "REWARD_NOT_FOUND" };
+
+  const user = await getOrCreateUser(args.guildId, args.targetDiscordId, args.targetUsername);
+
+  const newBalance = await db.transaction(async (tx) => {
+    let balance = user.money;
+    if (reward.money > 0) {
+      const [updated] = await tx
+        .update(users)
+        .set({ money: user.money + reward.money, updatedAt: sql`now()` })
+        .where(eq(users.id, user.id))
+        .returning();
+      balance = updated.money;
+    }
+
+    for (const entry of reward.items) {
+      const [existing] = await tx
+        .select()
+        .from(inventory)
+        .where(and(eq(inventory.userId, user.id), eq(inventory.itemId, entry.itemId)))
+        .limit(1);
+      if (existing) {
+        await tx
+          .update(inventory)
+          .set({ quantity: existing.quantity + entry.quantity })
+          .where(eq(inventory.id, existing.id));
+      } else {
+        await tx.insert(inventory).values({
+          userId:   user.id,
+          itemId:   entry.itemId,
+          quantity: entry.quantity,
+        });
+      }
+    }
+
+    if (reward.money > 0) {
+      await tx.insert(economyTransactions).values({
+        guildId:       args.guildId,
+        userId:        user.id,
+        kind:          "REWARD",
+        moneyDelta:    reward.money,
+        rewardId:      reward.id,
+        fromDiscordId: args.fromDiscordId,
+        fromUsername:  args.fromUsername,
+        note:          reward.name,
+      });
+    }
+    for (const entry of reward.items) {
+      await tx.insert(economyTransactions).values({
+        guildId:       args.guildId,
+        userId:        user.id,
+        kind:          "REWARD",
+        itemId:        entry.itemId,
+        itemQuantity:  entry.quantity,
+        rewardId:      reward.id,
+        fromDiscordId: args.fromDiscordId,
+        fromUsername:  args.fromUsername,
+        note:          `${reward.name} · ${entry.item.name}`,
+      });
+    }
+
+    return balance;
+  });
+
+  return { ok: true, reward, user, newBalance };
+}
+
+export type HistoryEntry = {
+  id:            string;
+  kind:          TransactionKind;
+  moneyDelta:    number;
+  itemId:        string | null;
+  itemQuantity:  number;
+  rewardId:      string | null;
+  fromDiscordId: string | null;
+  fromUsername:  string | null;
+  note:          string;
+  createdAt:     Date;
+  item:          Item | null;
+};
+
+export async function getUserHistory(args: {
+  guildId:   string;
+  discordId: string;
+  limit:     number;
+  offset:    number;
+}): Promise<{ rows: HistoryEntry[]; total: number }> {
+  const [user] = await db
+    .select()
+    .from(users)
+    .where(and(eq(users.guildId, args.guildId), eq(users.discordId, args.discordId)))
+    .limit(1);
+  if (!user) return { rows: [], total: 0 };
+  return getUserHistoryById({ userId: user.id, limit: args.limit, offset: args.offset });
+}
+
+export async function getUserHistoryById(args: {
+  userId: string;
+  limit:  number;
+  offset: number;
+}): Promise<{ rows: HistoryEntry[]; total: number }> {
+  const whereClause = eq(economyTransactions.userId, args.userId);
+  const [rows, [countRow]] = await Promise.all([
+    db
+      .select({
+        id:            economyTransactions.id,
+        kind:          economyTransactions.kind,
+        moneyDelta:    economyTransactions.moneyDelta,
+        itemId:        economyTransactions.itemId,
+        itemQuantity:  economyTransactions.itemQuantity,
+        rewardId:      economyTransactions.rewardId,
+        fromDiscordId: economyTransactions.fromDiscordId,
+        fromUsername:  economyTransactions.fromUsername,
+        note:          economyTransactions.note,
+        createdAt:     economyTransactions.createdAt,
+        item:          items,
+      })
+      .from(economyTransactions)
+      .leftJoin(items, eq(economyTransactions.itemId, items.id))
+      .where(whereClause)
+      .orderBy(desc(economyTransactions.createdAt))
+      .limit(args.limit)
+      .offset(args.offset),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(economyTransactions)
       .where(whereClause),
   ]);
   return { rows, total: countRow?.n ?? 0 };

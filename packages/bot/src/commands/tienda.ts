@@ -6,28 +6,29 @@ import {
 } from "discord.js";
 import { Command } from "../types/Command.js";
 import { listGuildItems } from "../services/economy.js";
+import { T } from "../texts.js";
 
 const MAX_DESC_CHARS = 3900;
 
 export const command: Command = {
   data: new SlashCommandSubcommandBuilder()
     .setName("tienda")
-    .setDescription("Muestra los items disponibles para comprar"),
+    .setDescription(T.economy.tienda.description),
 
   async execute(interaction: ChatInputCommandInteraction) {
     if (!interaction.guildId) {
-      await interaction.reply({ content: "Este comando solo funciona en un servidor.", flags: MessageFlags.Ephemeral });
+      await interaction.reply({ content: T.economy.common.guildOnly, flags: MessageFlags.Ephemeral });
       return;
     }
 
     const items = await listGuildItems(interaction.guildId);
 
     const embed = new EmbedBuilder()
-      .setTitle("🛒 Tienda")
+      .setTitle(T.economy.tienda.title)
       .setColor(0xfaa61a);
 
     if (items.length === 0) {
-      embed.setDescription("La tienda está vacía por ahora.");
+      embed.setDescription(T.economy.tienda.empty);
     } else {
       const lines: string[] = [];
       let truncated = 0;
@@ -42,8 +43,8 @@ export const command: Command = {
         lines.push(entry);
       }
       embed.setDescription(lines.join("\n\n"));
-      if (truncated > 0) embed.setFooter({ text: `+${truncated} items más — usa /nul comprar para verlos en el autocompletado` });
-      else embed.setFooter({ text: "Usa /nul comprar para adquirir un item" });
+      if (truncated > 0) embed.setFooter({ text: T.economy.tienda.truncatedFooter(truncated) });
+      else embed.setFooter({ text: T.economy.tienda.defaultFooter });
     }
 
     await interaction.reply({ embeds: [embed] });

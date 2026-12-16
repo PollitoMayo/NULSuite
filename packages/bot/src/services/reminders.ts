@@ -15,6 +15,7 @@ import {
 } from "@nul/shared";
 import { db } from "../db/client.js";
 import { getCooldownDueAt } from "./economy.js";
+import { T } from "../texts.js";
 
 export const REMIND_BUTTON_PREFIX = "economy-remind:";
 
@@ -26,8 +27,18 @@ let clientRef: Client | null = null;
 const MAX_DELAY_MS = 24 * 60 * 60 * 1000;
 
 const REMIND_TEXT: Record<EconomyCommandKind, string> = {
-  WORK:  "⏰ Ya puedes volver a trabajar: usa `/nul work`.",
-  CRIME: "⏰ Ya puedes volver a delinquir: usa `/nul crime`.",
+  WORK:  T.economy.chambear.reminderDm,
+  CRIME: T.economy.crimen.reminderDm,
+};
+
+const REMIND_AVAILABLE_NOW: Record<EconomyCommandKind, string> = {
+  WORK:  T.economy.chambear.reminderAvailableNow,
+  CRIME: T.economy.crimen.reminderAvailableNow,
+};
+
+const REMIND_PROMISE: Record<EconomyCommandKind, (dueUnix: number) => string> = {
+  WORK:  T.economy.chambear.reminderPromise,
+  CRIME: T.economy.crimen.reminderPromise,
 };
 
 /** Called once from index.ts after the client logs in. Reloads any pending
@@ -95,7 +106,7 @@ export function buildRemindButtonRow(
 ): ActionRowBuilder<ButtonBuilder> {
   const button = new ButtonBuilder()
     .setCustomId(`${REMIND_BUTTON_PREFIX}${kind}:${discordId}`)
-    .setLabel("Recuérdamelo")
+    .setLabel(T.economy.reminders.buttonLabel)
     .setStyle(ButtonStyle.Secondary)
     .setEmoji("⏰");
   return new ActionRowBuilder<ButtonBuilder>().addComponents(button);
@@ -105,17 +116,17 @@ export async function handleRemindButton(interaction: ButtonInteraction): Promis
   const rest = interaction.customId.slice(REMIND_BUTTON_PREFIX.length);
   const [kindRaw, ownerDiscordId] = rest.split(":");
   if (kindRaw !== "WORK" && kindRaw !== "CRIME") {
-    await interaction.reply({ content: "Botón inválido.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.economy.reminders.invalidButton, flags: MessageFlags.Ephemeral });
     return;
   }
   const kind = kindRaw as EconomyCommandKind;
 
   if (interaction.user.id !== ownerDiscordId) {
-    await interaction.reply({ content: "Este botón no es para ti.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.economy.reminders.notYours, flags: MessageFlags.Ephemeral });
     return;
   }
   if (!interaction.guildId) {
-    await interaction.reply({ content: "Solo funciona en un servidor.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.economy.common.guildOnlyShort, flags: MessageFlags.Ephemeral });
     return;
   }
 
@@ -125,14 +136,14 @@ export async function handleRemindButton(interaction: ButtonInteraction): Promis
     .where(and(eq(users.guildId, interaction.guildId), eq(users.discordId, interaction.user.id)))
     .limit(1);
   if (!userRow) {
-    await interaction.reply({ content: "No tienes cuenta en la economía aún.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.economy.reminders.noAccount, flags: MessageFlags.Ephemeral });
     return;
   }
 
   const dueAtMs = await getCooldownDueAt(userRow.id, kind, interaction.guildId);
   if (!dueAtMs) {
     await interaction.reply({
-      content: `Ya puedes usar \`/nul ${kind.toLowerCase()}\` ahora mismo.`,
+      content: REMIND_AVAILABLE_NOW[kind],
       flags:   MessageFlags.Ephemeral,
     });
     return;
@@ -148,7 +159,7 @@ export async function handleRemindButton(interaction: ButtonInteraction): Promis
 
   const dueUnix = Math.floor(dueAtMs / 1000);
   await interaction.reply({
-    content: `✅ Te avisaré por DM <t:${dueUnix}:R> cuando puedas usar \`/nul ${kind.toLowerCase()}\` de nuevo.`,
+    content: REMIND_PROMISE[kind](dueUnix),
     flags:   MessageFlags.Ephemeral,
   });
 }

@@ -10,6 +10,7 @@ import {
 } from "discord.js";
 import { Command } from "../types/Command.js";
 import { getLeaderboardPage } from "../services/economy.js";
+import { T } from "../texts.js";
 
 export const LEADERBOARD_BUTTON_PREFIX = "economy-lb:";
 
@@ -39,9 +40,9 @@ async function renderPage(guildId: string, page: number): Promise<RenderedPage |
 
   const embed = new EmbedBuilder()
     .setColor(0xfaa61a)
-    .setTitle("🏆 Leaderboard")
+    .setTitle(T.economy.leaderboard.title)
     .setDescription(lines.join("\n"))
-    .setFooter({ text: `Página ${clamped} / ${totalPages} · ${total} usuario${total === 1 ? "" : "s"}` });
+    .setFooter({ text: T.economy.leaderboard.pageFooter(clamped, totalPages, total) });
 
   return { embed, components: [buildNavRow(clamped, totalPages)] };
 }
@@ -82,19 +83,19 @@ function buildNavRow(current: number, totalPages: number): ActionRowBuilder<Butt
 
 export async function handleLeaderboardButton(interaction: ButtonInteraction): Promise<void> {
   if (!interaction.guildId) {
-    await interaction.reply({ content: "Solo funciona en un servidor.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.economy.common.guildOnlyShort, flags: MessageFlags.Ephemeral });
     return;
   }
   const target = interaction.customId.slice(LEADERBOARD_BUTTON_PREFIX.length);
   if (target === "noop") { await interaction.deferUpdate(); return; }
   const page = parseInt(target, 10);
   if (!Number.isFinite(page)) {
-    await interaction.reply({ content: "Página inválida.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: T.economy.leaderboard.invalidPage, flags: MessageFlags.Ephemeral });
     return;
   }
   const rendered = await renderPage(interaction.guildId, page);
   if (!rendered) {
-    await interaction.update({ content: "Ya no hay usuarios con monedas.", embeds: [], components: [] });
+    await interaction.update({ content: T.economy.leaderboard.noMoreUsers, embeds: [], components: [] });
     return;
   }
   await interaction.update({ embeds: [rendered.embed], components: rendered.components });
@@ -103,18 +104,18 @@ export async function handleLeaderboardButton(interaction: ButtonInteraction): P
 export const command: Command = {
   data: new SlashCommandSubcommandBuilder()
     .setName("leaderboard")
-    .setDescription("Muestra el ranking de usuarios por dinero"),
+    .setDescription(T.economy.leaderboard.description),
 
   async execute(interaction: ChatInputCommandInteraction) {
     if (!interaction.guildId) {
-      await interaction.reply({ content: "Este comando solo funciona en un servidor.", flags: MessageFlags.Ephemeral });
+      await interaction.reply({ content: T.economy.common.guildOnly, flags: MessageFlags.Ephemeral });
       return;
     }
 
     const rendered = await renderPage(interaction.guildId, 1);
     if (!rendered) {
       await interaction.reply({
-        content: "Aún no hay nadie con monedas en este servidor.",
+        content: T.economy.leaderboard.emptyGuild,
         flags:   MessageFlags.Ephemeral,
       });
       return;

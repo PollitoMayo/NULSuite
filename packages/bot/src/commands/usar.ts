@@ -7,14 +7,15 @@ import {
 } from "discord.js";
 import { Command } from "../types/Command.js";
 import { getUserInventory, useItem } from "../services/economy.js";
+import { T } from "../texts.js";
 
 export const command: Command = {
   data: new SlashCommandSubcommandBuilder()
     .setName("usar")
-    .setDescription("Usa un item de tu inventario")
+    .setDescription(T.economy.usar.description)
     .addStringOption((opt) =>
       opt.setName("item")
-         .setDescription("Item que quieres usar")
+         .setDescription(T.economy.usar.optionItemDesc)
          .setRequired(true)
          .setAutocomplete(true),
     ),
@@ -35,7 +36,7 @@ export const command: Command = {
 
   async execute(interaction: ChatInputCommandInteraction) {
     if (!interaction.guildId) {
-      await interaction.reply({ content: "Este comando solo funciona en un servidor.", flags: MessageFlags.Ephemeral });
+      await interaction.reply({ content: T.economy.common.guildOnly, flags: MessageFlags.Ephemeral });
       return;
     }
 
@@ -49,19 +50,19 @@ export const command: Command = {
 
     if (!result.ok) {
       const msg = result.reason === "NOT_OWNED"
-        ? "No tienes ese item en tu inventario."
-        : "Ese item ya no existe.";
+        ? T.economy.usar.notOwned
+        : T.economy.usar.itemGone;
       await interaction.reply({ content: msg, flags: MessageFlags.Ephemeral });
       return;
     }
 
     const remainingNote = result.remaining > 0
-      ? `Te quedan ${result.remaining} × ${result.item.name}.`
-      : `Ese era el último.`;
+      ? T.economy.usar.remaining(result.remaining, result.item.name)
+      : T.economy.usar.lastOne;
 
     const embed = new EmbedBuilder()
       .setColor(0x5865f2)
-      .setDescription(`${result.item.emoji || "📦"} Has usado **${result.item.name}**.`)
+      .setDescription(T.economy.usar.used(result.item.emoji || "📦", result.item.name))
       .setFooter({ text: remainingNote });
 
     await interaction.reply({ embeds: [embed] });

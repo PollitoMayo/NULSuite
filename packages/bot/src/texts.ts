@@ -271,4 +271,111 @@ export const T = {
       name: "Finalizar batalla",
     },
   },
+
+  // ----- Economy (unbelievaboat-style commands) -----
+  // Mirror of battle.*: all user-facing text that economy commands send to
+  // Discord lives here. Templated SUCCESS/FAIL lines of WORK/CRIME are *not*
+  // here — those are per-guild DB rows in `economy_command_texts`.
+  economy: {
+    common: {
+      guildOnly:       "Este comando solo funciona en un servidor.",
+      guildOnlyShort:  "Solo funciona en un servidor.",
+      balanceFooter:   (money: number) => `Balance: ${money} monedas`,
+    },
+    chambear: {
+      description:          "Chambea y gana monedas",
+      cooldown:             (dueUnix: number) => `Aún estás cansado. Vuelve <t:${dueUnix}:R>.`,
+      reminderCmd:          "/chambear",
+      reminderDm:           "⏰ Ya puedes volver a chambear: usa `/chambear`.",
+      reminderAvailableNow: "Ya puedes usar `/chambear` ahora mismo.",
+      reminderPromise:      (dueUnix: number) =>
+        `✅ Te avisaré por DM <t:${dueUnix}:R> cuando puedas usar \`/chambear\` de nuevo.`,
+    },
+    crimen: {
+      description:          "Comete un crimen y arriésgate a ganar (o perder) monedas",
+      cooldown:             (dueUnix: number) => `Las aguas aún están agitadas. Vuelve <t:${dueUnix}:R>.`,
+      reminderCmd:          "/crimen",
+      reminderDm:           "⏰ Ya puedes volver a delinquir: usa `/crimen`.",
+      reminderAvailableNow: "Ya puedes usar `/crimen` ahora mismo.",
+      reminderPromise:      (dueUnix: number) =>
+        `✅ Te avisaré por DM <t:${dueUnix}:R> cuando puedas usar \`/crimen\` de nuevo.`,
+    },
+    balance: {
+      description:  "Muestra tu dinero",
+      rankField:    "Lugar en el ranking",
+      moneyField:   "Dinero",
+      rank:         (n: number) => {
+        const medal = n === 1 ? "🥇 " : n === 2 ? "🥈 " : n === 3 ? "🥉 " : "";
+        return `${medal}#${n}`;
+      },
+      unranked:     "—",
+      money:        (money: number) => `🪙 ${money.toLocaleString("es-CL")}`,
+    },
+    comprar: {
+      description:     "Compra un item de la tienda",
+      optionItemDesc:  "Item que quieres comprar",
+      itemGone:        "Ese item ya no existe.",
+      insufficient:    (need: number, have: number) =>
+        `No te alcanza. Necesitas **${need} 🪙** y tienes **${have} 🪙**.`,
+      bought:          (emoji: string, name: string, price: number) =>
+        `${emoji} Has comprado **${name}** por 🪙 ${price}.`,
+      boughtFooter:    (newBalance: number, quantity: number, name: string) =>
+        `Balance: ${newBalance} 🪙 · Inventario: ${quantity} × ${name}`,
+    },
+    usar: {
+      description:     "Usa un item de tu inventario",
+      optionItemDesc:  "Item que quieres usar",
+      notOwned:        "No tienes ese item en tu inventario.",
+      itemGone:        "Ese item ya no existe.",
+      used:            (emoji: string, name: string) => `${emoji} Has usado **${name}**.`,
+      remaining:       (n: number, name: string) => `Te quedan ${n} × ${name}.`,
+      lastOne:         "Ese era el último.",
+    },
+    tienda: {
+      description:     "Muestra los items disponibles para comprar",
+      title:           "🛒 Tienda",
+      empty:           "La tienda está vacía por ahora.",
+      truncatedFooter: (n: number) =>
+        `+${n} items más — usa /nul comprar para verlos en el autocompletado`,
+      defaultFooter:   "Usa /nul comprar para adquirir un item",
+    },
+    inventario: {
+      description:     "Muestra tu inventario",
+      title:           "🎒 Tu inventario",
+      empty:           "Tu inventario está vacío. Visita la tienda con `/nul tienda`.",
+      footer:          (money: number) => `Balance: ${money} 🪙`,
+      truncatedFooter: (money: number, n: number) =>
+        `Balance: ${money} 🪙 · +${n} items ocultos`,
+    },
+    recompensa: {
+      description:      "Entrega una recompensa a un usuario (solo moderadores)",
+      optionRewardDesc: "Recompensa a entregar",
+      optionUserDesc:   "Usuario que recibirá la recompensa",
+      noPermission:     "No tienes permiso para entregar recompensas.",
+      botCantReceive:   "Los bots no pueden recibir recompensas.",
+      rewardGone:       "Esa recompensa ya no existe.",
+      title:            (name: string) => `🎁 ${name}`,
+      deliveredTo:      (target: string, lines: string) => `${target} ha recibido:\n${lines}`,
+      moneyLine:        (money: number) => `🪙 **${money}** monedas`,
+      emptyReward:      "_(esta recompensa no tiene contenido)_",
+      footer:           (deliverer: string, balance: number) =>
+        `Entregada por ${deliverer} · Balance: ${balance} 🪙`,
+      descriptionField: "Descripción",
+    },
+    leaderboard: {
+      description: "Muestra el ranking de usuarios por dinero",
+      title:       "🏆 Leaderboard",
+      pageFooter:  (page: number, totalPages: number, total: number) =>
+        `Página ${page} / ${totalPages} · ${total} usuario${total === 1 ? "" : "s"}`,
+      invalidPage: "Página inválida.",
+      noMoreUsers: "Ya no hay usuarios con monedas.",
+      emptyGuild:  "Aún no hay nadie con monedas en este servidor.",
+    },
+    reminders: {
+      buttonLabel:   "Recuérdamelo",
+      invalidButton: "Botón inválido.",
+      notYours:      "Este botón no es para ti.",
+      noAccount:     "No tienes cuenta en la economía aún.",
+    },
+  },
 } as const;

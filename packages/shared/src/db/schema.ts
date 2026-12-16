@@ -144,9 +144,17 @@ export type NewTurnAction     = typeof turnActions.$inferInsert;
 
 export const economyCommandKind = pgEnum("economy_command_kind", ["WORK", "CRIME"]);
 export const economyOutcome     = pgEnum("economy_outcome",      ["SUCCESS", "FAIL"]);
+export const transactionKind    = pgEnum("transaction_kind", [
+  "WORK",
+  "CRIME",
+  "BUY",
+  "USE",
+  "REWARD",
+]);
 
 export type EconomyCommandKind = "WORK" | "CRIME";
 export type EconomyOutcome     = "SUCCESS" | "FAIL";
+export type TransactionKind    = "WORK" | "CRIME" | "BUY" | "USE" | "REWARD";
 
 export const users = pgTable(
   "users",
@@ -257,6 +265,61 @@ export const economyReminders = pgTable(
   }),
 );
 
+/** Unified activity log for a guild's economy: WORK/CRIME payouts, BUY/USE
+ *  of items, and REWARD grants by an admin. `fromDiscordId` is set only for
+ *  REWARD (the admin who granted it); null when the source is the system. */
+export const economyTransactions = pgTable(
+  "economy_transactions",
+  {
+    id:             uuid("id").primaryKey().defaultRandom(),
+    guildId:        text("guild_id").notNull(),
+    userId:         uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    kind:           transactionKind("kind").notNull(),
+    moneyDelta:     integer("money_delta").notNull().default(0),
+    itemId:         uuid("item_id").references(() => items.id, { onDelete: "set null" }),
+    itemQuantity:   integer("item_quantity").notNull().default(0),
+    /** For REWARD: the reward the grant came from (nullable if reward was deleted). */
+    rewardId:       uuid("reward_id"),
+    /** Discord id of the admin who granted (REWARD only); null for system-originated txs. */
+    fromDiscordId:  text("from_discord_id"),
+    fromUsername:   text("from_username"),
+    /** Short human-readable label: reward name, item name, etc. Surfaced in the UI. */
+    note:           text("note").notNull().default(""),
+    createdAt:      timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+);
+
+/** Named reward bundles an admin can grant via /nul recompensa. Money goes
+ *  straight onto the user; items in `rewardItems` are added to inventory. */
+export const rewards = pgTable(
+  "rewards",
+  {
+    id:          uuid("id").primaryKey().defaultRandom(),
+    guildId:     text("guild_id").notNull(),
+    name:        text("name").notNull(),
+    description: text("description").notNull().default(""),
+    money:       integer("money").notNull().default(0),
+    createdAt:   timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt:   timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    guildNameUnique: unique("rewards_guild_name_unique").on(t.guildId, t.name),
+  }),
+);
+
+export const rewardItems = pgTable(
+  "reward_items",
+  {
+    id:       uuid("id").primaryKey().defaultRandom(),
+    rewardId: uuid("reward_id").notNull().references(() => rewards.id, { onDelete: "cascade" }),
+    itemId:   uuid("item_id").notNull().references(() => items.id, { onDelete: "cascade" }),
+    quantity: integer("quantity").notNull().default(1),
+  },
+  (t) => ({
+    rewardItemUnique: unique("reward_items_reward_item_unique").on(t.rewardId, t.itemId),
+  }),
+);
+
 // ──────────────────────────────────────────────────────────────────────────
 // /info command: configurable pool of messages (Discord markdown supported)
 // that /info and /nul info pick from at random. Scoped by guildId.
@@ -289,3 +352,9 @@ export type EconomyCooldown      = typeof economyCooldowns.$inferSelect;
 export type NewEconomyCooldown   = typeof economyCooldowns.$inferInsert;
 export type EconomyReminder      = typeof economyReminders.$inferSelect;
 export type NewEconomyReminder   = typeof economyReminders.$inferInsert;
+export type EconomyTransaction     = typeof economyTransactions.$inferSelect;
+export type NewEconomyTransaction  = typeof economyTransactions.$inferInsert;
+export type Reward                 = typeof rewards.$inferSelect;
+export type NewReward              = typeof rewards.$inferInsert;
+export type RewardItem             = typeof rewardItems.$inferSelect;
+export type NewRewardItem          = typeof rewardItems.$inferInsert;

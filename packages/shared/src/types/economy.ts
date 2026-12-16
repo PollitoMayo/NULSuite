@@ -1,4 +1,4 @@
-import type { EconomyCommandKind, EconomyOutcome } from "../db/schema.js";
+import type { EconomyCommandKind, EconomyOutcome, TransactionKind } from "../db/schema.js";
 
 export interface EconomyUserDto {
   id:        string;
@@ -97,6 +97,53 @@ export interface EconomyCommandBundleDto {
   config:        EconomyCommandConfigDto;
   successTexts:  EconomyCommandTextDto[];
   failTexts:     EconomyCommandTextDto[];
+}
+
+export interface RewardItemDto {
+  id:       string;
+  itemId:   string;
+  quantity: number;
+  item?:    ItemDto;
+}
+
+export interface RewardDto {
+  id:          string;
+  guildId:     string;
+  name:        string;
+  description: string;
+  money:       number;
+  items:       RewardItemDto[];
+  createdAt:   string;
+  updatedAt:   string;
+}
+
+export interface RewardItemInput {
+  itemId:   string;
+  quantity: number;
+}
+
+export interface RewardRequest {
+  guildId:     string;
+  name:        string;
+  description: string;
+  money:       number;
+  items:       RewardItemInput[];
+}
+
+export interface EconomyTransactionDto {
+  id:            string;
+  guildId:       string;
+  userId:        string;
+  kind:          TransactionKind;
+  moneyDelta:    number;
+  itemId:        string | null;
+  itemQuantity:  number;
+  rewardId:      string | null;
+  fromDiscordId: string | null;
+  fromUsername:  string | null;
+  note:          string;
+  createdAt:     string;
+  item?:         ItemDto;
 }
 
 export interface InfoTextDto {
