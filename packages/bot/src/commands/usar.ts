@@ -1,16 +1,37 @@
 import {
   AutocompleteInteraction,
   ChatInputCommandInteraction,
-  EmbedBuilder,
+  ContainerBuilder,
   MessageFlags,
-  SlashCommandSubcommandBuilder,
+  SlashCommandBuilder,
+  TextDisplayBuilder,
 } from "discord.js";
-import { Command } from "../types/Command.js";
+import { TopLevelCommand } from "../types/Command.js";
 import { getUserInventory, useItem } from "../services/economy.js";
 import { T } from "../texts.js";
 
-export const command: Command = {
-  data: new SlashCommandSubcommandBuilder()
+const DEFAULT_ITEM_EMOJI = "📦";
+
+/** Shared V2 container for "Usaste 1 …" replies — same visual treatment
+ *  (blue accent stripe) whether triggered from `/usar` or from an inventory
+ *  button, matching the style of `/chambear`, `/crimen`, etc. */
+export function buildUsedContainer(emoji: string, name: string, remaining: number): ContainerBuilder {
+  return new ContainerBuilder()
+    .setAccentColor(0x5865f2)
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(T.economy.usar.used(emoji, name, remaining)),
+    );
+}
+
+/** Red-accent V2 container for `/usar` / inventory-button failure replies. */
+export function buildUseErrorContainer(message: string): ContainerBuilder {
+  return new ContainerBuilder()
+    .setAccentColor(0xed4245)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(message));
+}
+
+export const topLevelCommand: TopLevelCommand = {
+  data: new SlashCommandBuilder()
     .setName("usar")
     .setDescription(T.economy.usar.description)
     .addStringOption((opt) =>
@@ -52,19 +73,16 @@ export const command: Command = {
       const msg = result.reason === "NOT_OWNED"
         ? T.economy.usar.notOwned
         : T.economy.usar.itemGone;
-      await interaction.reply({ content: msg, flags: MessageFlags.Ephemeral });
+      await interaction.reply({
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        components: [buildUseErrorContainer(msg)],
+      });
       return;
     }
 
-    const remainingNote = result.remaining > 0
-      ? T.economy.usar.remaining(result.remaining, result.item.name)
-      : T.economy.usar.lastOne;
-
-    const embed = new EmbedBuilder()
-      .setColor(0x5865f2)
-      .setDescription(T.economy.usar.used(result.item.emoji || "📦", result.item.name))
-      .setFooter({ text: remainingNote });
-
-    await interaction.reply({ embeds: [embed] });
+    await interaction.reply({
+      flags:      MessageFlags.IsComponentsV2,
+      components: [buildUsedContainer(result.item.emoji || DEFAULT_ITEM_EMOJI, result.item.name, result.remaining)],
+    });
   },
 };

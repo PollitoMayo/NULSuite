@@ -1,7 +1,9 @@
 import { ChatInputCommandInteraction, Events, Interaction, MessageFlags } from "discord.js";
 import { ExtendedClient } from "../types/ExtendedClient.js";
 import { REMIND_BUTTON_PREFIX, handleRemindButton } from "../services/reminders.js";
-import { LEADERBOARD_BUTTON_PREFIX, handleLeaderboardButton } from "../commands/leaderboard.js";
+import { RANKING_BUTTON_PREFIX, handleRankingButton } from "../commands/ranking.js";
+import { SHOP_BUTTON_PREFIX, handleShopButton } from "../commands/tienda.js";
+import { INVENTORY_BUTTON_PREFIX, handleInventoryButton } from "../commands/inventario.js";
 import { BATTLES_ENABLED } from "../config.js";
 
 const COMMAND_TIMEOUT_MS = 10_000;
@@ -36,8 +38,12 @@ export const event = {
         }
         if (id.startsWith(REMIND_BUTTON_PREFIX)) {
           await handleRemindButton(interaction);
-        } else if (id.startsWith(LEADERBOARD_BUTTON_PREFIX)) {
-          await handleLeaderboardButton(interaction);
+        } else if (id.startsWith(RANKING_BUTTON_PREFIX)) {
+          await handleRankingButton(interaction);
+        } else if (id.startsWith(SHOP_BUTTON_PREFIX)) {
+          await handleShopButton(interaction);
+        } else if (id.startsWith(INVENTORY_BUTTON_PREFIX)) {
+          await handleInventoryButton(interaction);
         }
         // Other button IDs are handled by per-command awaitMessageComponent collectors.
       } catch (error) {
@@ -88,15 +94,17 @@ export const event = {
     }
 
     if (interaction.isAutocomplete()) {
-      if (interaction.commandName !== "nul") return;
-      const group = interaction.options.getSubcommandGroup(false);
-      const subcommand = interaction.options.getSubcommand();
-      const command = client.commands.get(lookupKey(group, subcommand));
+      const command = interaction.commandName === "nul"
+        ? client.commands.get(lookupKey(
+            interaction.options.getSubcommandGroup(false),
+            interaction.options.getSubcommand(),
+          ))
+        : client.topLevelCommands.get(interaction.commandName);
       if (!command?.autocomplete) return;
       try {
         await command.autocomplete(interaction);
       } catch (error) {
-        console.error(`[Autocomplete] Error in /nul ${group ?? ""} ${subcommand}:`, error);
+        console.error(`[Autocomplete] Error in /${interaction.commandName}:`, error);
       }
       return;
     }

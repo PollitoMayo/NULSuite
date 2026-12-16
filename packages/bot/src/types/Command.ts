@@ -4,8 +4,10 @@ import {
   ContextMenuCommandBuilder,
   MessageContextMenuCommandInteraction,
   SlashCommandBuilder,
+  SlashCommandOptionsOnlyBuilder,
   SlashCommandSubcommandBuilder,
   SlashCommandSubcommandGroupBuilder,
+  SlashCommandSubcommandsOnlyBuilder,
 } from "discord.js";
 
 export interface Command {
@@ -28,8 +30,12 @@ export interface ContextMenuCommand {
  *  the `/nul` group. Modules may export this alongside a regular `Command` so
  *  the same handler responds to both `/info` and `/nul info`. */
 export interface TopLevelCommand {
-  data: SlashCommandBuilder;
+  // After `.addXxxOption()` / `.addSubcommand()` the fluent builder narrows to
+  // one of these subtypes; at runtime it's still the same SlashCommandBuilder
+  // instance, which is what `isTopLevelCommand` duck-types against.
+  data: SlashCommandBuilder | SlashCommandOptionsOnlyBuilder | SlashCommandSubcommandsOnlyBuilder;
   execute(interaction: ChatInputCommandInteraction): Promise<void>;
+  autocomplete?(interaction: AutocompleteInteraction): Promise<void>;
 }
 
 export type CommandModule =

@@ -312,40 +312,48 @@ export const T = {
       money:        (money: number) => `🪙 ${money.toLocaleString("es-CL")}`,
     },
     comprar: {
-      description:     "Compra un item de la tienda",
-      optionItemDesc:  "Item que quieres comprar",
-      itemGone:        "Ese item ya no existe.",
-      insufficient:    (need: number, have: number) =>
-        `No te alcanza. Necesitas **${need} 🪙** y tienes **${have} 🪙**.`,
-      bought:          (emoji: string, name: string, price: number) =>
-        `${emoji} Has comprado **${name}** por 🪙 ${price}.`,
-      boughtFooter:    (newBalance: number, quantity: number, name: string) =>
-        `Balance: ${newBalance} 🪙 · Inventario: ${quantity} × ${name}`,
+      description:         "Compra un item de la tienda",
+      optionItemDesc:      "Item que quieres comprar",
+      optionQuantityDesc:  "Cantidad a comprar (por defecto, 1)",
     },
     usar: {
-      description:     "Usa un item de tu inventario",
-      optionItemDesc:  "Item que quieres usar",
-      notOwned:        "No tienes ese item en tu inventario.",
-      itemGone:        "Ese item ya no existe.",
-      used:            (emoji: string, name: string) => `${emoji} Has usado **${name}**.`,
-      remaining:       (n: number, name: string) => `Te quedan ${n} × ${name}.`,
-      lastOne:         "Ese era el último.",
+      description:    "Usa un item de tu inventario",
+      optionItemDesc: "Item que quieres usar",
+      notOwned:       "No tienes ese item en tu inventario.",
+      itemGone:       "Ese item ya no existe.",
+      used:           (emoji: string, name: string, remaining: number) =>
+        remaining > 0
+          ? `✅ Usaste ${emoji} **${name}**! ( Te quedan ${remaining} )`
+          : `✅ Usaste ${emoji} **${name}**. Ese era el último.`,
     },
     tienda: {
       description:     "Muestra los items disponibles para comprar",
-      title:           "🛒 Tienda",
+      header:          "### 🛒 Tienda\nHaz clic en un botón para comprar un item al instante.",
       empty:           "La tienda está vacía por ahora.",
-      truncatedFooter: (n: number) =>
-        `+${n} items más — usa /nul comprar para verlos en el autocompletado`,
-      defaultFooter:   "Usa /nul comprar para adquirir un item",
+      pageFooter:      (page: number, total: number) => `Página ${page}/${total}`,
+      itemLine:        (emoji: string, name: string, description: string) =>
+        `${emoji}  **${name}**\n-# (x1) ${description || "Sin descripción"}`,
+      priceLabel:      (price: number) => price.toLocaleString("es-CL"),
+      invalidButton:   "Botón inválido.",
+      itemGone:        "Ese item ya no existe.",
+      insufficient:    (need: number, have: number) =>
+        `❌ No tienes suficiente dinero para comprar este item.\nEste item cuesta 🪙 **${need.toLocaleString("es-CL")}**, pero actualmente solo tienes 🪙 **${have.toLocaleString("es-CL")}**.`,
+      bought:          (emoji: string, name: string, quantity: number) =>
+        quantity === 1
+          ? `✅ Compraste ${emoji} **${name}**.\nUsa este item con el comando \`/usar\`.`
+          : `✅ Compraste ${quantity} × ${emoji} **${name}**.\nUsa estos items con el comando \`/usar\`.`,
     },
     inventario: {
-      description:     "Muestra tu inventario",
-      title:           "🎒 Tu inventario",
-      empty:           "Tu inventario está vacío. Visita la tienda con `/nul tienda`.",
-      footer:          (money: number) => `Balance: ${money} 🪙`,
-      truncatedFooter: (money: number, n: number) =>
-        `Balance: ${money} 🪙 · +${n} items ocultos`,
+      description:   "Muestra tu inventario",
+      header:        (username: string) =>
+        `### 🎒 Inventario de ${username}\nHaz clic en un botón para usar un item al instante.`,
+      empty:         "Tu inventario está vacío. Visita la tienda con `/tienda`.",
+      pageFooter:    (page: number, total: number) => `Página ${page}/${total}`,
+      itemLine:      (emoji: string, name: string, quantity: number, description: string) =>
+        `${emoji}  **${name}** × ${quantity}\n-# (x1) ${description || "Sin descripción"}`,
+      useButton:     "Usar",
+      invalidButton: "Botón inválido.",
+      notOwned:      "Ya no tienes ese item en tu inventario.",
     },
     recompensa: {
       description:      "Entrega una recompensa a un usuario (solo moderadores)",
@@ -362,14 +370,18 @@ export const T = {
         `Entregada por ${deliverer} · Balance: ${balance} 🪙`,
       descriptionField: "Descripción",
     },
-    leaderboard: {
-      description: "Muestra el ranking de usuarios por dinero",
-      title:       "🏆 Leaderboard",
-      pageFooter:  (page: number, totalPages: number, total: number) =>
-        `Página ${page} / ${totalPages} · ${total} usuario${total === 1 ? "" : "s"}`,
-      invalidPage: "Página inválida.",
-      noMoreUsers: "Ya no hay usuarios con monedas.",
-      emptyGuild:  "Aún no hay nadie con monedas en este servidor.",
+    ranking: {
+      description:  "Muestra la tabla de clasificación de usuarios por dinero",
+      title:        "Tabla de clasificación",
+      line:         (rank: number, username: string, money: number) =>
+        `${rank}. ${username} • 🪙 ${money.toLocaleString("es-CL")}`,
+      pageFooter:   (page: number, totalPages: number, viewerRank: number | null) => {
+        const base = `Página ${page}/${totalPages}`;
+        return viewerRank === null ? base : `${base}  •  Tu lugar: #${viewerRank}`;
+      },
+      invalidPage:  "Página inválida.",
+      noMoreUsers:  "Ya no hay usuarios con monedas.",
+      emptyGuild:   "Aún no hay nadie con monedas en este servidor.",
     },
     reminders: {
       buttonLabel:   "Recuérdamelo",

@@ -1,16 +1,17 @@
 import {
   AutocompleteInteraction,
   ChatInputCommandInteraction,
-  EmbedBuilder,
   MessageFlags,
-  SlashCommandSubcommandBuilder,
+  SlashCommandBuilder,
 } from "discord.js";
-import { Command } from "../types/Command.js";
+import { TopLevelCommand } from "../types/Command.js";
 import { buyItem, listGuildItems } from "../services/economy.js";
 import { T } from "../texts.js";
 
-export const command: Command = {
-  data: new SlashCommandSubcommandBuilder()
+const DEFAULT_ITEM_EMOJI = "📦";
+
+export const topLevelCommand: TopLevelCommand = {
+  data: new SlashCommandBuilder()
     .setName("comprar")
     .setDescription(T.economy.comprar.description)
     .addStringOption((opt) =>
@@ -18,6 +19,12 @@ export const command: Command = {
          .setDescription(T.economy.comprar.optionItemDesc)
          .setRequired(true)
          .setAutocomplete(true),
+    )
+    .addIntegerOption((opt) =>
+      opt.setName("cantidad")
+         .setDescription(T.economy.comprar.optionQuantityDesc)
+         .setMinValue(1)
+         .setMaxValue(100),
     ),
 
   async autocomplete(interaction: AutocompleteInteraction) {
@@ -40,31 +47,31 @@ export const command: Command = {
       return;
     }
 
-    const itemId = interaction.options.getString("item", true);
+    const itemId   = interaction.options.getString("item", true);
+    const quantity = interaction.options.getInteger("cantidad") ?? 1;
+
     const result = await buyItem({
       guildId:   interaction.guildId,
       discordId: interaction.user.id,
       username:  interaction.user.username,
       itemId,
+      quantity,
     });
 
     if (!result.ok) {
       if (result.reason === "ITEM_NOT_FOUND") {
-        await interaction.reply({ content: T.economy.comprar.itemGone, flags: MessageFlags.Ephemeral });
+        await interaction.reply({ content: T.economy.tienda.itemGone, flags: MessageFlags.Ephemeral });
         return;
       }
       await interaction.reply({
-        content: T.economy.comprar.insufficient(result.need!, result.have!),
+        content: T.economy.tienda.insufficient(result.need!, result.have!),
         flags:   MessageFlags.Ephemeral,
       });
       return;
     }
 
-    const embed = new EmbedBuilder()
-      .setColor(0x3ba55c)
-      .setDescription(T.economy.comprar.bought(result.item.emoji || "📦", result.item.name, result.item.price))
-      .setFooter({ text: T.economy.comprar.boughtFooter(result.newBalance, result.quantity, result.item.name) });
-
-    await interaction.reply({ embeds: [embed] });
+    await interaction.reply({
+      content: T.economy.tienda.bought(result.item.emoji || DEFAULT_ITEM_EMOJI, result.item.name, result.bought),
+    });
   },
 };

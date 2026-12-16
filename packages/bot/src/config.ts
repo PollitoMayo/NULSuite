@@ -37,12 +37,7 @@ export const LEGACY_COMMANDS_ENABLED =
 export const LEGACY_COMMAND_FILES = new Set([
   "batalla.ts",      "batalla.js",
   "battle-end.ts",   "battle-end.js",
-  "comprar.ts",      "comprar.js",
-  "inventario.ts",   "inventario.js",
-  "leaderboard.ts",  "leaderboard.js",
   "recompensa.ts",   "recompensa.js",
-  "tienda.ts",       "tienda.js",
-  "usar.ts",         "usar.js",
 ]);
 
 /** Discord IDs (CSV) authorized to execute moderator-only commands like

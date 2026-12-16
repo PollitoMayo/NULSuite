@@ -206,7 +206,7 @@ export async function getUserInventory(
 }
 
 export type PurchaseResult =
-  | { ok: true;  item: Item; newBalance: number; quantity: number }
+  | { ok: true;  item: Item; newBalance: number; quantity: number; bought: number }
   | { ok: false; reason: "ITEM_NOT_FOUND" | "INSUFFICIENT_FUNDS"; need?: number; have?: number };
 
 export async function buyItem(args: {
@@ -214,7 +214,11 @@ export async function buyItem(args: {
   discordId: string;
   username:  string;
   itemId:    string;
+  /** How many units to buy. Defaults to 1. */
+  quantity?: number;
 }): Promise<PurchaseResult> {
+  const bought = Math.max(1, Math.floor(args.quantity ?? 1));
+
   const [item] = await db
     .select()
     .from(items)
@@ -222,15 +226,16 @@ export async function buyItem(args: {
     .limit(1);
   if (!item) return { ok: false, reason: "ITEM_NOT_FOUND" };
 
+  const totalCost = item.price * bought;
   const user = await getOrCreateUser(args.guildId, args.discordId, args.username);
-  if (user.money < item.price) {
-    return { ok: false, reason: "INSUFFICIENT_FUNDS", need: item.price, have: user.money };
+  if (user.money < totalCost) {
+    return { ok: false, reason: "INSUFFICIENT_FUNDS", need: totalCost, have: user.money };
   }
 
   const { updated, quantity } = await db.transaction(async (tx) => {
     const [updated] = await tx
       .update(users)
-      .set({ money: user.money - item.price, updatedAt: sql`now()` })
+      .set({ money: user.money - totalCost, updatedAt: sql`now()` })
       .where(eq(users.id, user.id))
       .returning();
 
@@ -243,14 +248,14 @@ export async function buyItem(args: {
     if (existing) {
       const [row] = await tx
         .update(inventory)
-        .set({ quantity: existing.quantity + 1 })
+        .set({ quantity: existing.quantity + bought })
         .where(eq(inventory.id, existing.id))
         .returning();
       quantity = row.quantity;
     } else {
       const [row] = await tx
         .insert(inventory)
-        .values({ userId: user.id, itemId: item.id, quantity: 1 })
+        .values({ userId: user.id, itemId: item.id, quantity: bought })
         .returning();
       quantity = row.quantity;
     }
@@ -259,16 +264,16 @@ export async function buyItem(args: {
       guildId:      args.guildId,
       userId:       user.id,
       kind:         "BUY",
-      moneyDelta:   -item.price,
+      moneyDelta:   -totalCost,
       itemId:       item.id,
-      itemQuantity: 1,
+      itemQuantity: bought,
       note:         item.name,
     });
 
     return { updated, quantity };
   });
 
-  return { ok: true, item, newBalance: updated.money, quantity };
+  return { ok: true, item, newBalance: updated.money, quantity, bought };
 }
 
 export type UseResult =
