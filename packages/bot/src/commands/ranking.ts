@@ -4,9 +4,12 @@ import {
   ButtonInteraction,
   ButtonStyle,
   ChatInputCommandInteraction,
-  EmbedBuilder,
+  ContainerBuilder,
   MessageFlags,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
   SlashCommandBuilder,
+  TextDisplayBuilder,
 } from "discord.js";
 import { TopLevelCommand } from "../types/Command.js";
 import { getLeaderboardPage, getUserRank } from "../services/economy.js";
@@ -17,11 +20,8 @@ import { buildErrorContainer } from "./usar.js";
 export const RANKING_BUTTON_PREFIX = "rank:";
 
 const PAGE_SIZE = 10;
-
-type RenderedPage = {
-  embed:      EmbedBuilder;
-  components: ActionRowBuilder<ButtonBuilder>[];
-};
+/** Viewers ranked at or above this position get the NDN interview message. */
+const TOP_RANK_LIMIT = 10;
 
 /** Escapes Discord markdown so usernames with `_`, `*`, `~`, etc. render literally. */
 function escapeMd(s: string): string {
@@ -32,7 +32,7 @@ async function renderPage(
   guildId:         string,
   viewerDiscordId: string,
   page:            number,
-): Promise<RenderedPage | null> {
+): Promise<ContainerBuilder | null> {
   const { total } = await getLeaderboardPage(guildId, 0, 1);
   if (!total) return null;
 
@@ -50,13 +50,22 @@ async function renderPage(
     return T.economy.ranking.line(absRank, escapeMd(u.username), u.money);
   });
 
-  const embed = new EmbedBuilder()
-    .setColor(COLOR_PRIMARY)
-    .setTitle(T.economy.ranking.title)
-    .setDescription(lines.join("\n"))
-    .setFooter({ text: T.economy.ranking.pageFooter(clamped, totalPages, viewerRank) });
+  const footer = viewerRank !== null && viewerRank <= TOP_RANK_LIMIT
+    ? T.economy.ranking.topMessage(viewerRank)
+    : T.economy.ranking.pageFooter(clamped, totalPages, viewerRank);
 
-  return { embed, components: [buildNavRow(clamped, totalPages)] };
+  return new ContainerBuilder()
+    .setAccentColor(COLOR_PRIMARY)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(T.economy.ranking.header))
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join("\n")))
+    .addActionRowComponents(buildNavRow(clamped, totalPages))
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(footer));
 }
 
 function buildNavRow(current: number, totalPages: number): ActionRowBuilder<ButtonBuilder> {
@@ -112,11 +121,13 @@ export async function handleRankingButton(interaction: ButtonInteraction): Promi
     return;
   }
   const rendered = await renderPage(interaction.guildId, interaction.user.id, page);
-  if (!rendered) {
-    await interaction.update({ content: T.economy.ranking.noMoreUsers, embeds: [], components: [] });
-    return;
-  }
-  await interaction.update({ embeds: [rendered.embed], components: rendered.components });
+  // Clearing `embeds` lets ranking messages sent before the Components V2
+  // layout be converted when their buttons are pressed.
+  await interaction.update({
+    flags:      MessageFlags.IsComponentsV2,
+    embeds:     [],
+    components: [rendered ?? buildErrorContainer(T.economy.ranking.noMoreUsers)],
+  });
 }
 
 export const topLevelCommand: TopLevelCommand = {
@@ -142,6 +153,9 @@ export const topLevelCommand: TopLevelCommand = {
       return;
     }
 
-    await interaction.reply({ embeds: [rendered.embed], components: rendered.components });
+    await interaction.reply({
+      flags:      MessageFlags.IsComponentsV2,
+      components: [rendered],
+    });
   },
 };

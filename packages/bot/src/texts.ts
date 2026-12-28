@@ -373,13 +373,15 @@ export const T = {
     },
     ranking: {
       description:  "Muestra el ranking de usuarios por dinero",
-      title:        "Ranking de usuarios",
+      header:       "# 📺 Ranking en Vivo\n-# Según últimas encuestas de NDN.",
       line:         (rank: number, username: string, money: number) =>
         `${rank}. ${username} • 🪙 ${money.toLocaleString("es-CL")}`,
       pageFooter:   (page: number, totalPages: number, viewerRank: number | null) => {
         const base = `Página ${page}/${totalPages}`;
         return viewerRank === null ? base : `${base}  •  Tu lugar: #${viewerRank}`;
       },
+      topMessage:   (rank: number) =>
+        `Te encuentras en el número ${rank} del ranking, ¡Mañana saldrás en una entrevista exclusiva en NDN, héroe!`,
       invalidPage:  "Página inválida.",
       noMoreUsers:  "Ya no hay usuarios con monedas.",
       emptyGuild:   "Aún no hay nadie con monedas en este servidor.",
