@@ -8,9 +8,9 @@ export default defineConfig({
   cleanUrls: true,
   appearance: "dark",
   srcExclude: ["README.md"],
-  head: [["link", { rel: "icon", type: "image/png", href: "/nul.png" }]],
+  head: [["link", { rel: "icon", type: "image/png", href: "/nul-logo.png" }]],
   themeConfig: {
-    logo: "/nul.png",
+    logo: "/nul-logo.png",
     nav: [{ text: "Comandos", link: "/comandos/info", activeMatch: "/comandos/" }],
     sidebar: groups.map((g) => ({
       text: g.name,
