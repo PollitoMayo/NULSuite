@@ -336,11 +336,11 @@ export const EFFECTS_BY_CATEGORY: Record<string, string[]> = {
 };
 
 export const EFFECT_CATEGORY_STYLE: Record<string, { bg: string; color: string; border: string }> = {
-  [EffectCategory.STATUS]:       { bg: "#3a1a1a", color: "#f08080", border: "#8a3a3a" },
-  [EffectCategory.BUFF_DEBUFF]:  { bg: "#1a2a3a", color: "#80b0f0", border: "#3a5a8a" },
-  [EffectCategory.CONDITION]:    { bg: "#2a1a3a", color: "#c080f0", border: "#6a3a8a" },
-  [EffectCategory.FIELD_STATUS]: { bg: "#1a2e20", color: "#70d490", border: "#2a6a40" },
-  [EffectCategory.FIELD_WEATHER]: { bg: "#1a2a2e", color: "#60d0e0", border: "#2a6a7a" },
-  [EffectCategory.CURE]:         { bg: "#1a2a2e", color: "#60d0e0", border: "#2a6a7a" },
-  [EffectCategory.MECHANIC]:     { bg: "#2a2014", color: "#e0b860", border: "#7a5a20" },
+  [EffectCategory.STATUS]:       { bg: "var(--tag-red-bg, #3a1a1a)", color: "var(--tag-red-fg, #f08080)", border: "var(--tag-red-border, #8a3a3a)" },
+  [EffectCategory.BUFF_DEBUFF]:  { bg: "var(--tag-blue-bg, #1a2a3a)", color: "var(--tag-blue-fg, #80b0f0)", border: "var(--tag-blue-border, #3a5a8a)" },
+  [EffectCategory.CONDITION]:    { bg: "var(--tag-purple-bg, #2a1a3a)", color: "var(--tag-purple-fg, #c080f0)", border: "var(--tag-purple-border, #6a3a8a)" },
+  [EffectCategory.FIELD_STATUS]: { bg: "var(--tag-green-bg, #1a2e20)", color: "var(--tag-green-fg, #70d490)", border: "var(--tag-green-border, #2a6a40)" },
+  [EffectCategory.FIELD_WEATHER]: { bg: "var(--tag-cyan-bg, #1a2a2e)", color: "var(--tag-cyan-fg, #60d0e0)", border: "var(--tag-cyan-border, #2a6a7a)" },
+  [EffectCategory.CURE]:         { bg: "var(--tag-cyan-bg, #1a2a2e)", color: "var(--tag-cyan-fg, #60d0e0)", border: "var(--tag-cyan-border, #2a6a7a)" },
+  [EffectCategory.MECHANIC]:     { bg: "var(--tag-amber-bg, #2a2014)", color: "var(--tag-amber-fg, #e0b860)", border: "var(--tag-amber-border, #7a5a20)" },
 };

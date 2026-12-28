@@ -7,6 +7,10 @@ Sentry.init({
 import { createRoot } from "react-dom/client";
 import App from "./App.js";
 import "./styles.css";
+import { applyTheme } from "./hooks/useTheme.js";
+
+// Antes del primer render, para que no parpadee el tema equivocado.
+applyTheme();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Root element not found");

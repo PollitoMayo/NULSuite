@@ -135,7 +135,7 @@ const s: Record<string, React.CSSProperties> = {
     position: "absolute", top: "100%", left: 0, minWidth: 220, maxHeight: 260,
     overflowY: "auto", zIndex: 20, background: "var(--surface)",
     border: "1px solid var(--border)", borderRadius: 6, marginTop: 4,
-    boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
+    boxShadow: "0 4px 12px var(--shadow)",
   },
   row:   { padding: "6px 10px", display: "flex", gap: 10, alignItems: "center", cursor: "pointer" },
   emoji: { fontSize: 18 },

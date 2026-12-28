@@ -11,7 +11,7 @@ export default function UpdateBanner() {
 
   if (updateReady) {
     return (
-      <div style={{ ...s.banner, background: "#1a3a1a", borderColor: "var(--success)" }}>
+      <div style={{ ...s.banner, background: "var(--banner-success-bg)", borderColor: "var(--success)" }}>
         <span>Actualización lista para instalar</span>
         <button style={{ ...s.actionBtn, background: "var(--success)" }}
           onClick={() => window.api.installUpdate()}>
@@ -40,7 +40,7 @@ const s: Record<string, React.CSSProperties> = {
   banner: {
     display: "flex", alignItems: "center", gap: 12,
     padding: "8px 20px", fontSize: 13,
-    background: "#1a1a3a", borderBottom: "1px solid var(--accent)",
+    background: "var(--banner-info-bg)", borderBottom: "1px solid var(--accent)",
     flexShrink: 0,
   },
   actionBtn: {

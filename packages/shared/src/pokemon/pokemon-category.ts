@@ -19,7 +19,7 @@ export const MOVE_CATEGORY_ICON: Record<string, string> = {
 };
 
 export const MOVE_CATEGORY_STYLE: Record<string, { bg: string; color: string; border: string }> = {
-    [MoveCategory.PHYSICAL]: { bg: "#3a2010", color: "#f0a060", border: "#8a4010" },
-    [MoveCategory.SPECIAL]: { bg: "#1a1a3a", color: "#8080f0", border: "#3a3a8a" },
-    [MoveCategory.STATUS]: { bg: "#2a1a3a", color: "#c080f0", border: "#6a3a8a" },
+    [MoveCategory.PHYSICAL]: { bg: "var(--tag-orange-bg, #3a2010)", color: "var(--tag-orange-fg, #f0a060)", border: "var(--tag-orange-border, #8a4010)" },
+    [MoveCategory.SPECIAL]: { bg: "var(--tag-indigo-bg, #1a1a3a)", color: "var(--tag-indigo-fg, #8080f0)", border: "var(--tag-indigo-border, #3a3a8a)" },
+    [MoveCategory.STATUS]: { bg: "var(--tag-purple-bg, #2a1a3a)", color: "var(--tag-purple-fg, #c080f0)", border: "var(--tag-purple-border, #6a3a8a)" },
 };

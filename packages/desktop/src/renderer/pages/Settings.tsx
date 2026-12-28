@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { getGuildId, setGuildId, useGuildId } from "../hooks/useGuildId.js";
 import AdminsSection from "../components/AdminsSection.js";
+import AppearanceSection from "../components/AppearanceSection.js";
 
 const PRESETS = [
   { id: "419723318342582282",  label: "B.E.L.L ( DEV )" },
@@ -62,8 +63,9 @@ export default function Settings() {
                   style={{
                     display: "flex", alignItems: "center", justifyContent: "space-between",
                     padding: "10px 14px", borderRadius: 8,
-                    border: `1px solid ${active ? "var(--primary, #5865F2)" : "var(--border)"}`,
-                    background: active ? "var(--primary-soft, rgba(88,101,242,0.12))" : "transparent",
+                    color: "var(--text)",
+                    border: `1px solid ${active ? "var(--accent)" : "var(--border)"}`,
+                    background: active ? "var(--accent-subtle)" : "transparent",
                     cursor: "pointer", fontSize: 14, textAlign: "left",
                   }}
                 >
@@ -76,6 +78,8 @@ export default function Settings() {
             })}
           </div>
         </section>
+
+        <AppearanceSection />
 
         <AdminsSection />
 

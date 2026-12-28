@@ -1,6 +1,7 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
+  color-scheme: dark;
   --bg: #0f1117;
   --surface: #1a1d27;
   --surface-hover: #22263a;
@@ -13,10 +14,107 @@
   --danger: #ed4245;
   --success: #3ba55c;
   --warning: #faa61a;
+
+  /* Fondos y textos puntuales */
+  --error-banner-bg: #3b1213;
+  --banner-success-bg: #1a3a1a;
+  --banner-info-bg: #1a1a3a;
+  --code-bg: #1e1f22;
+  --spoiler-bg: #202225;
+  --link: #00a8fc;
+  --text-orange: #f0a060;
+  --shadow: rgba(0,0,0,0.3);
+
+  /* Etiquetas de color (bg / texto / borde) */
+  --tag-neutral-bg: #333;    --tag-neutral-fg: #aaa;    --tag-neutral-border: #555;
+  --tag-gold-bg:    #2e2510; --tag-gold-fg:    #e8c96a; --tag-gold-border:    #6b520e;
+  --tag-red-bg:     #3a1a1a; --tag-red-fg:     #f08080; --tag-red-border:     #8a3a3a;
+  --tag-blue-bg:    #1a2a3a; --tag-blue-fg:    #80b0f0; --tag-blue-border:    #3a5a8a;
+  --tag-purple-bg:  #2a1a3a; --tag-purple-fg:  #c080f0; --tag-purple-border:  #6a3a8a;
+  --tag-green-bg:   #1a2e20; --tag-green-fg:   #70d490; --tag-green-border:   #2a6a40;
+  --tag-cyan-bg:    #1a2a2e; --tag-cyan-fg:    #60d0e0; --tag-cyan-border:    #2a6a7a;
+  --tag-amber-bg:   #2a2014; --tag-amber-fg:   #e0b860; --tag-amber-border:   #7a5a20;
+  --tag-orange-bg:  #3a2010; --tag-orange-fg:  #f0a060; --tag-orange-border:  #8a4010;
+  --tag-indigo-bg:  #1a1a3a; --tag-indigo-fg:  #8080f0; --tag-indigo-border:  #3a3a8a;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 14px;
   color: var(--text);
   background: var(--bg);
+}
+
+/* Tema claro: lo elige el sistema (preferencia "Sistema") o el usuario en
+ *  Ajustes → Apariencia, que escribe data-theme en <html>. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #f3f4f7;
+    --surface: #ffffff;
+    --surface-hover: #eceef3;
+    --border: #d9dce3;
+    --accent: #5865f2;
+    --accent-hover: #4752c4;
+    --accent-subtle: rgba(88,101,242,0.12);
+    --text: #1d2026;
+    --text-muted: #5b616c;
+    --danger: #b52a2d;
+    --success: #24834a;
+    --warning: #935a05;
+
+    --error-banner-bg: #fde8e8;
+    --banner-success-bg: #e5f4ea;
+    --banner-info-bg: #eceefe;
+    --code-bg: #eceef2;
+    --spoiler-bg: #c7cad1;
+    --link: #0063d1;
+    --text-orange: #b4520c;
+    --shadow: rgba(20,24,36,0.12);
+
+    --tag-neutral-bg: #eceef2; --tag-neutral-fg: #5b616c; --tag-neutral-border: #c9cdd5;
+    --tag-gold-bg:    #fbf1d6; --tag-gold-fg:    #7d5800; --tag-gold-border:    #e2c36a;
+    --tag-red-bg:     #fde7e7; --tag-red-fg:     #a8282a; --tag-red-border:     #eeaaaa;
+    --tag-blue-bg:    #e5effc; --tag-blue-fg:    #1d5aa8; --tag-blue-border:    #a6c4ec;
+    --tag-purple-bg:  #f1e7fb; --tag-purple-fg:  #6f2fa6; --tag-purple-border:  #cfaee9;
+    --tag-green-bg:   #e4f5ea; --tag-green-fg:   #1d7440; --tag-green-border:   #9fd5b1;
+    --tag-cyan-bg:    #e1f4f7; --tag-cyan-fg:    #0d6c7c; --tag-cyan-border:    #93d0da;
+    --tag-amber-bg:   #faf0dc; --tag-amber-fg:   #7a5410; --tag-amber-border:   #e0c07c;
+    --tag-orange-bg:  #fdeadb; --tag-orange-fg:  #a4480b; --tag-orange-border:  #efb48a;
+    --tag-indigo-bg:  #e9eafd; --tag-indigo-fg:  #3a3fb4; --tag-indigo-border:  #b2b5f0;
+  }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f4f7;
+  --surface: #ffffff;
+  --surface-hover: #eceef3;
+  --border: #d9dce3;
+  --accent: #5865f2;
+  --accent-hover: #4752c4;
+  --accent-subtle: rgba(88,101,242,0.12);
+  --text: #1d2026;
+  --text-muted: #5b616c;
+  --danger: #b52a2d;
+  --success: #24834a;
+  --warning: #935a05;
+
+  --error-banner-bg: #fde8e8;
+  --banner-success-bg: #e5f4ea;
+  --banner-info-bg: #eceefe;
+  --code-bg: #eceef2;
+  --spoiler-bg: #c7cad1;
+  --link: #0063d1;
+  --text-orange: #b4520c;
+  --shadow: rgba(20,24,36,0.12);
+
+  --tag-neutral-bg: #eceef2; --tag-neutral-fg: #5b616c; --tag-neutral-border: #c9cdd5;
+  --tag-gold-bg:    #fbf1d6; --tag-gold-fg:    #7d5800; --tag-gold-border:    #e2c36a;
+  --tag-red-bg:     #fde7e7; --tag-red-fg:     #a8282a; --tag-red-border:     #eeaaaa;
+  --tag-blue-bg:    #e5effc; --tag-blue-fg:    #1d5aa8; --tag-blue-border:    #a6c4ec;
+  --tag-purple-bg:  #f1e7fb; --tag-purple-fg:  #6f2fa6; --tag-purple-border:  #cfaee9;
+  --tag-green-bg:   #e4f5ea; --tag-green-fg:   #1d7440; --tag-green-border:   #9fd5b1;
+  --tag-cyan-bg:    #e1f4f7; --tag-cyan-fg:    #0d6c7c; --tag-cyan-border:    #93d0da;
+  --tag-amber-bg:   #faf0dc; --tag-amber-fg:   #7a5410; --tag-amber-border:   #e0c07c;
+  --tag-orange-bg:  #fdeadb; --tag-orange-fg:  #a4480b; --tag-orange-border:  #efb48a;
+  --tag-indigo-bg:  #e9eafd; --tag-indigo-fg:  #3a3fb4; --tag-indigo-border:  #b2b5f0;
 }
 
 body { height: 100vh; overflow: hidden; }
@@ -274,6 +372,6 @@ tbody tr:last-child td { border-bottom: none; }
 .empty-title { font-size: 16px; font-weight: 600; }
 
 /* ── Misc ─────────────────────────────────────────────────── */
-.error-banner { background: #3b1213; color: var(--danger); padding: 10px 28px; font-size: 13px; }
+.error-banner { background: var(--error-banner-bg); color: var(--danger); padding: 10px 28px; font-size: 13px; }
 .error-msg    { color: var(--danger); font-size: 13px; }
 .muted        { color: var(--text-muted); }

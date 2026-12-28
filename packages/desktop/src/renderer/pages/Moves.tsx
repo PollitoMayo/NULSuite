@@ -97,7 +97,7 @@ export default function Moves() {
           <div style={s.grid}>
             {moves.map((mv) => {
               const pt        = PokemonType.parseFrom(mv.type);
-              const catStyle  = MOVE_CATEGORY_STYLE[mv.category] ?? { bg: "#333", color: "#aaa", border: "#555" };
+              const catStyle  = MOVE_CATEGORY_STYLE[mv.category] ?? { bg: "var(--tag-neutral-bg)", color: "var(--tag-neutral-fg)", border: "var(--tag-neutral-border)" };
               const hitLine   = formatHitRoll(mv);
               const dmgLine   = formatDamageRoll(mv);
               const effLine   = formatMoveEffectCondition(mv);
@@ -130,7 +130,7 @@ export default function Moves() {
                   {/* Rolls */}
                   <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
                     {hitLine && <p style={s.rollLine}>{hitLine}</p>}
-                    {dmgLine && <p style={{ ...s.rollLine, color: "#f0a060" }}>{dmgLine}</p>}
+                    {dmgLine && <p style={{ ...s.rollLine, color: "var(--text-orange)" }}>{dmgLine}</p>}
                     {effLine && (
                       <span style={s.effCondBadge}>{effLine}</span>
                     )}
@@ -140,7 +140,7 @@ export default function Moves() {
                   {mv.effects.length > 0 && (
                     <div style={s.chipRow}>
                       {mv.effects.map((ef, i) => {
-                        const st = EFFECT_CATEGORY_STYLE[ef.category?.toUpperCase()] ?? { bg: "#333", color: "#aaa", border: "#555" };
+                        const st = EFFECT_CATEGORY_STYLE[ef.category?.toUpperCase()] ?? { bg: "var(--tag-neutral-bg)", color: "var(--tag-neutral-fg)", border: "var(--tag-neutral-border)" };
                         return (
                           <span key={i} style={{ ...s.effectChip, background: st.bg, color: st.color, border: `1px solid ${st.border}` }}>
                             {formatMoveEffect(ef)}
@@ -228,8 +228,8 @@ const s: Record<string, React.CSSProperties> = {
   catBadge:    { fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 4 },
   rollLine:    { fontSize: 12, color: "var(--text-muted)", fontStyle: "italic" },
   effCondBadge: {
-    fontSize: 11, fontWeight: 700, color: "#e8c96a",
-    background: "#2e2510", border: "1px solid #6b520e",
+    fontSize: 11, fontWeight: 700, color: "var(--tag-gold-fg)",
+    background: "var(--tag-gold-bg)", border: "1px solid var(--tag-gold-border)",
     borderRadius: 4, padding: "3px 8px", alignSelf: "flex-start" as const,
   },
   chipRow:    { display: "flex", flexWrap: "wrap" as const, gap: 4 },

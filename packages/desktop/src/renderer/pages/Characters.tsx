@@ -321,7 +321,7 @@ export default function Characters({ userFilter, userLabel, onBack }: Props) {
                         {ab.effects.length > 0 && (
                           <div style={s.chipRow}>
                             {ab.effects.map((ef, i) => {
-                              const st = EFFECT_CATEGORY_STYLE[ef.category?.toUpperCase()] ?? { bg: "#333", color: "#aaa", border: "#555" };
+                              const st = EFFECT_CATEGORY_STYLE[ef.category?.toUpperCase()] ?? { bg: "var(--tag-neutral-bg)", color: "var(--tag-neutral-fg)", border: "var(--tag-neutral-border)" };
                               return (
                                 <span key={i} style={{ ...s.effectChip, background: st.bg, color: st.color, border: `1px solid ${st.border}` }}>
                                   {formatEffect(ef)}
@@ -373,7 +373,7 @@ export default function Characters({ userFilter, userLabel, onBack }: Props) {
                               );
                             }
                             const pt       = PokemonType.parseFrom(md.type);
-                            const catSt    = MOVE_CATEGORY_STYLE[md.category] ?? { bg: "#333", color: "#aaa", border: "#555" };
+                            const catSt    = MOVE_CATEGORY_STYLE[md.category] ?? { bg: "var(--tag-neutral-bg)", color: "var(--tag-neutral-fg)", border: "var(--tag-neutral-border)" };
                             const hitLine  = formatHitRoll(md);
                             const dmgLine  = formatDamageRoll(md);
                             const effLine  = formatMoveEffectCondition(md);
@@ -401,14 +401,14 @@ export default function Characters({ userFilter, userLabel, onBack }: Props) {
                                 {(hitLine || dmgLine || effLine) && (
                                   <div style={{ display: "flex", flexDirection: "column", gap: 3, paddingLeft: 22 }}>
                                     {hitLine  && <p style={s.moveRollLine}>{hitLine}</p>}
-                                    {dmgLine  && <p style={{ ...s.moveRollLine, color: "#f0a060" }}>{dmgLine}</p>}
+                                    {dmgLine  && <p style={{ ...s.moveRollLine, color: "var(--text-orange)" }}>{dmgLine}</p>}
                                     {effLine  && <span style={s.effCondBadge}>{effLine}</span>}
                                   </div>
                                 )}
                                 {md.effects.length > 0 && (
                                   <div style={{ display: "flex", flexWrap: "wrap", gap: 4, paddingLeft: 22 }}>
                                     {md.effects.map((ef, j) => {
-                                      const st = EFFECT_CATEGORY_STYLE[ef.category?.toUpperCase()] ?? { bg: "#333", color: "#aaa", border: "#555" };
+                                      const st = EFFECT_CATEGORY_STYLE[ef.category?.toUpperCase()] ?? { bg: "var(--tag-neutral-bg)", color: "var(--tag-neutral-fg)", border: "var(--tag-neutral-border)" };
                                       return (
                                         <span key={j} style={{ ...s.effectChip, background: st.bg, color: st.color, border: `1px solid ${st.border}` }}>
                                           {formatMoveEffect(ef)}
@@ -575,8 +575,8 @@ const s: Record<string, React.CSSProperties> = {
   catChip:      { fontSize: 9, fontWeight: 700, padding: "2px 6px", borderRadius: 3 },
   moveRollLine: { fontSize: 11, color: "var(--text-muted)", fontStyle: "italic" },
   effCondBadge: {
-    fontSize: 10, fontWeight: 700, color: "#e8c96a",
-    background: "#2e2510", border: "1px solid #6b520e",
+    fontSize: 10, fontWeight: 700, color: "var(--tag-gold-fg)",
+    background: "var(--tag-gold-bg)", border: "1px solid var(--tag-gold-border)",
     borderRadius: 4, padding: "2px 6px", alignSelf: "flex-start" as const,
   },
   abilityBlock: {
@@ -597,8 +597,8 @@ const s: Record<string, React.CSSProperties> = {
   abilityName:    { fontSize: 13, fontWeight: 700 },
   abilityTrigger: { fontSize: 11, color: "var(--text-muted)", fontStyle: "italic" },
   abilityCondition: {
-    fontSize: 11, fontWeight: 700, color: "#e8c96a",
-    background: "#2e2510", border: "1px solid #6b520e",
+    fontSize: 11, fontWeight: 700, color: "var(--tag-gold-fg)",
+    background: "var(--tag-gold-bg)", border: "1px solid var(--tag-gold-border)",
     borderRadius: 4, padding: "3px 8px", alignSelf: "flex-start" as const,
   },
   abilityEntry: { fontSize: 12, color: "var(--text-muted)", lineHeight: 1.5 },

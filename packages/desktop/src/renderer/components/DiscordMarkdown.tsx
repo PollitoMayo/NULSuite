@@ -66,9 +66,9 @@ function renderInline(text: string, depth = 0): ReactNode[] {
 }
 
 const s: Record<string, React.CSSProperties> = {
-  codeBlock: { background: "#1e1f22", border: "1px solid var(--border)", padding: "8px 10px", borderRadius: 4, fontSize: 12, fontFamily: "ui-monospace, monospace", overflowX: "auto" },
-  code:      { background: "#1e1f22", padding: "1px 5px", borderRadius: 3, fontSize: 12, fontFamily: "ui-monospace, monospace" },
+  codeBlock: { background: "var(--code-bg)", border: "1px solid var(--border)", padding: "8px 10px", borderRadius: 4, fontSize: 12, fontFamily: "ui-monospace, monospace", overflowX: "auto" },
+  code:      { background: "var(--code-bg)", padding: "1px 5px", borderRadius: 3, fontSize: 12, fontFamily: "ui-monospace, monospace" },
   quote:     { display: "inline-block", borderLeft: "3px solid var(--border)", paddingLeft: 8, color: "var(--text-muted)" },
-  spoiler:   { background: "#202225", color: "#202225", borderRadius: 3, padding: "0 2px" },
-  link:      { color: "#00a8fc", textDecoration: "none" },
+  spoiler:   { background: "var(--spoiler-bg)", color: "var(--spoiler-bg)", borderRadius: 3, padding: "0 2px" },
+  link:      { color: "var(--link)", textDecoration: "none" },
 };

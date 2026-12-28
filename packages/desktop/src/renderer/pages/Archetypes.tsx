@@ -206,6 +206,6 @@ const s: Record<string, React.CSSProperties> = {
   statLabel:   { fontSize: 10, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em" },
   statValue:   { fontSize: 15, fontWeight: 700, marginTop: 2 },
   badge:       { fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 4, alignSelf: "flex-start" as const },
-  badgePublic: { background: "#1a2e20", color: "#70d490", border: "1px solid #2a6a40" },
-  badgeSecret: { background: "#2e2510", color: "#e8c96a", border: "1px solid #6b520e" },
+  badgePublic: { background: "var(--tag-green-bg)", color: "var(--tag-green-fg)", border: "1px solid var(--tag-green-border)" },
+  badgeSecret: { background: "var(--tag-gold-bg)", color: "var(--tag-gold-fg)", border: "1px solid var(--tag-gold-border)" },
 };

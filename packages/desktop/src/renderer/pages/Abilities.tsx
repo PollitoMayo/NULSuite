@@ -121,7 +121,7 @@ export default function Abilities() {
                   {ab.effects.length > 0 && (
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
                       {ab.effects.map((ef, i) => {
-                        const st = EFFECT_CATEGORY_STYLE[ef.category?.toUpperCase()] ?? { bg: "#333", color: "#aaa", border: "#555" };
+                        const st = EFFECT_CATEGORY_STYLE[ef.category?.toUpperCase()] ?? { bg: "var(--tag-neutral-bg)", color: "var(--tag-neutral-fg)", border: "var(--tag-neutral-border)" };
                         return (
                           <span key={i} style={{ ...s.effectChip, background: st.bg, color: st.color, border: `1px solid ${st.border}` }}>
                             {EFFECT_VALUE_LABELS[ef.value?.toUpperCase()] ?? ef.value}
@@ -186,7 +186,7 @@ const s: Record<string, React.CSSProperties> = {
   abilityName: { fontSize: 15, fontWeight: 700 },
   abilityId:   { fontSize: 11, color: "var(--text-muted)", marginTop: 2 },
   triggerText: { fontSize: 12, color: "var(--text-muted)", fontStyle: "italic" },
-  rollText:    { fontSize: 11, fontWeight: 600, color: "#e8c96a", background: "#2e2510", border: "1px solid #6b520e", borderRadius: 4, padding: "3px 8px", alignSelf: "flex-start" },
+  rollText:    { fontSize: 11, fontWeight: 600, color: "var(--tag-gold-fg)", background: "var(--tag-gold-bg)", border: "1px solid var(--tag-gold-border)", borderRadius: 4, padding: "3px 8px", alignSelf: "flex-start" },
   effectChip:  { fontSize: 11, fontWeight: 600, padding: "2px 8px", borderRadius: 4 },
   entry:       { fontSize: 12, color: "var(--text-muted)", lineHeight: 1.5, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" as const, overflow: "hidden" },
 };
