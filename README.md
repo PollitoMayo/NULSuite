@@ -8,7 +8,7 @@ Todo el código es **TypeScript**, gestionado como workspace de **pnpm** y despl
 
 ## Paquetes
 
-El monorepo vive en `packages/` y contiene cuatro paquetes independientes publicados como workspace:
+El monorepo vive en `packages/` y contiene cinco paquetes independientes publicados como workspace:
 
 | Paquete | Carpeta | Qué es |
 |---|---|---|
@@ -16,6 +16,7 @@ El monorepo vive en `packages/` y contiene cuatro paquetes independientes public
 | `@nul/server` | `packages/server` | API REST con Fastify. Lee/escribe Google Sheets y sirve los datos del RPG (personajes, movimientos, habilidades, arquetipos, pokédex, super-clases). |
 | `@nul/desktop` | `packages/desktop` | App de escritorio (Electron + React 19 + Vite) para administrar el contenido del RPG a través de la API. |
 | `@nul/shared` | `packages/shared` | Tipos y modelos compartidos entre bot, server y desktop (tipos de Pokémon, categorías, stats, condiciones, habilidades, arquetipos, efectos, DTOs de API). |
+| `@nul/docs` | `packages/docs` | Sitio de documentación de los comandos (VitePress), con vistas previas estilo Discord. Se publica en Cloudflare Pages. |
 
 Los demás paquetes importan `@nul/shared` con `workspace:*`, así que un cambio en un modelo compartido se propaga a todos.
 
@@ -153,6 +154,7 @@ Arrancar cada paquete (en terminales separadas):
 pnpm dev:server      # Fastify con tsx watch (puerto 3000)
 pnpm dev:bot         # Bot con tsx watch
 pnpm dev:desktop     # Electron + Vite en modo dev
+pnpm dev:docs        # Documentación en http://localhost:5174
 ```
 
 Registrar los slash commands en el guild de desarrollo:

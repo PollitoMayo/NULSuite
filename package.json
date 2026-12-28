@@ -8,6 +8,8 @@
     "dev:server": "pnpm --filter @nul/server dev",
     "dev:desktop": "pnpm --filter @nul/desktop dev",
     "preview:desktop": "pnpm --filter @nul/shared build && pnpm --filter @nul/desktop build && pnpm --filter @nul/desktop preview",
+    "dev:docs": "pnpm --filter @nul/docs dev",
+    "build:docs": "pnpm --filter @nul/docs build",
     "build": "pnpm --filter @nul/shared build && pnpm --parallel --filter !@nul/shared build",
     "start:bot": "pnpm build && pnpm --filter @nul/bot start",
     "start:server": "pnpm build && pnpm --filter @nul/server start",

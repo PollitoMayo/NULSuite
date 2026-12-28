@@ -3,6 +3,8 @@ name: Deploy
 on:
   push:
     branches: [main]
+    # La documentación la publica Cloudflare Pages por su cuenta.
+    paths-ignore: ["packages/docs/**"]
 
 jobs:
   # ── Docker: build + push server and bot images ───────────────
