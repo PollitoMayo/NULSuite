@@ -13,6 +13,7 @@ import { buildRemindButtonRow } from "../services/reminders.js";
 import { T } from "../texts.js";
 import { COLOR_ERROR, COLOR_PRIMARY, COLOR_SECONDARY } from "../theme.js";
 import { buildErrorContainer } from "./usar.js";
+import { buildTooRichContainer } from "./chambear.js";
 
 export const topLevelCommand: TopLevelCommand = {
   data: new SlashCommandBuilder()
@@ -34,6 +35,15 @@ export const topLevelCommand: TopLevelCommand = {
       username:  interaction.user.username,
       kind:      "CRIME",
     });
+
+    if (result.outcome === "TOO_RICH") {
+      await interaction.reply({
+        // Público por ahora; más adelante se volverá efímero.
+        flags:      MessageFlags.IsComponentsV2,
+        components: [buildTooRichContainer(result.balance)],
+      });
+      return;
+    }
 
     if (result.outcome === "COOLDOWN") {
       const dueUnix = Math.floor((Date.now() + result.remainingMs) / 1000);

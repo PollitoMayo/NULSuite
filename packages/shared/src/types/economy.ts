@@ -7,8 +7,25 @@ export interface EconomyUserDto {
   username:  string;
   money:     number;
   active:    boolean;
+  isAdmin:   boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Miembro de un guild, sincronizado por el bot en `guild_members`.
+ *  GET /guild-members?guildId= */
+export interface GuildMemberDto {
+  discordId:   string;
+  username:    string;
+  displayName: string;
+  avatarUrl:   string | null;
+}
+
+/** PUT /economy/admins — reemplaza la lista completa de admins del guild,
+ *  por Discord ID. Un miembro sin fila en `users` se registra al guardarlo. */
+export interface EconomyAdminsRequest {
+  guildId:    string;
+  discordIds: string[];
 }
 
 export interface EconomyUserCreateRequest {
@@ -156,4 +173,32 @@ export interface InfoTextDto {
 export interface InfoTextRequest {
   guildId: string;
   text:    string;
+}
+
+/** GET /commands?guildId= — comandos del bot con sus canales asignados
+ *  (vacío = cualquiera) y los canales de texto disponibles en el guild. */
+export interface CommandChannelsDto {
+  commands: {
+    name:                string;
+    /** Descripción del código. */
+    description:         string;
+    /** Descripción editada desde el panel, o null si usa la del código. */
+    descriptionOverride: string | null;
+    /** "slash" o "message" (detectado en el chat, sin comando). */
+    kind:                string;
+    channelIds:          string[];
+  }[];
+  channels: { id: string; name: string; categoryName: string | null }[];
+}
+
+/** PUT /commands/:name/description — `description: null` vuelve a la del
+ *  código. Discord exige entre 1 y 100 caracteres. */
+export interface CommandDescriptionRequest {
+  description: string | null;
+}
+
+/** PUT /commands/:name/channels — reemplaza la lista. Vacía = cualquier canal. */
+export interface CommandChannelsRequest {
+  guildId:    string;
+  channelIds: string[];
 }

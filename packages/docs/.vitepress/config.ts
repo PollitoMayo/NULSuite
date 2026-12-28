@@ -16,7 +16,12 @@ export default defineConfig({
       text: g.name,
       items: [
         ...g.commands.map((c) => ({ text: `${c.emoji} ${c.title}`, link: `/comandos/${c.slug}` })),
-        ...(g.name === "Moderación" ? [{ text: "🔧 Si un comando no aparece", link: "/activar" }] : []),
+        ...(g.name === "Moderación"
+          ? [
+              { text: "📍 Canal asignado", link: "/canal-asignado" },
+              { text: "🔧 Si un comando no aparece", link: "/activar" },
+            ]
+          : []),
       ],
     })),
     editLink: {

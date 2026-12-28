@@ -1,10 +1,13 @@
 import {
   ChatInputCommandInteraction,
+  ContainerBuilder,
   MessageFlags,
   SlashCommandBuilder,
+  TextDisplayBuilder,
 } from "discord.js";
 import { TopLevelCommand } from "../types/Command.js";
 import { pickInfoText } from "../services/info.js";
+import { COLOR_PRIMARY } from "../theme.js";
 
 export const topLevelCommand: TopLevelCommand = {
   data: new SlashCommandBuilder()
@@ -13,6 +16,12 @@ export const topLevelCommand: TopLevelCommand = {
 
   async execute(interaction: ChatInputCommandInteraction) {
     const text = await pickInfoText(interaction.guildId);
-    await interaction.reply({ content: text, flags: MessageFlags.Ephemeral });
+    const container = new ContainerBuilder()
+      .setAccentColor(COLOR_PRIMARY)
+      .addTextDisplayComponents(new TextDisplayBuilder().setContent(text));
+    await interaction.reply({
+      flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+      components: [container],
+    });
   },
 };

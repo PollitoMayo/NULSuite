@@ -7,6 +7,24 @@ function confusedTurnsTag(turns: number): string {
   return ` Restan ${turns} turnos de confusión.`;
 }
 
+/** Menciones de canal unidas en español: "#a", "#a o #b", "#a, #b o #c". */
+function channelList(channelIds: string[]): string {
+  const m = channelIds.map((id) => `<#${id}>`);
+  return m.length > 1 ? `${m.slice(0, -1).join(", ")} o ${m[m.length - 1]}` : m[0] ?? "";
+}
+
+/** "28/12/26 14:05" en hora de Chile, independiente del TZ del contenedor. */
+function formatTxDate(date: Date): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("es-CL", {
+      timeZone: "America/Santiago",
+      day: "2-digit", month: "2-digit", year: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).formatToParts(date).map((p) => [p.type, p.value]),
+  );
+  return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}`;
+}
+
 /**
  * Centralised Spanish user-facing text for the Discord bot.
  *
@@ -262,7 +280,25 @@ export const T = {
   },
 
   // ----- Slash command metadata (descriptions, labels) -----
+  events: {
+    /** Anuncio cuando alguien se va del servidor (evento "despedida"). */
+    farewell: (name: string) =>
+      `# Héroe caído 🌙\nLa ciudad llora a los que parten, y **${name}** nos ha dejado 🪦`,
+  },
   commands: {
+    /** El comando está restringido a otro canal desde el panel. */
+    wrongChannelTitle:
+      "# ❌ E.R.R.O.R\n" +
+      "-# Acción denegada. Intentaste realizar una acción en un lugar indebido.",
+    /** "en #a", "en #a o #b", "en #a, #b o #c". */
+    wrongChannel: (channelIds: string[]) =>
+      `Este comando solo funciona en ${channelList(channelIds)}\n¡Sigue el protocolo, héroe! 🌙`,
+    /** Pie de los avisos que se borran solos. `when` es una marca de tiempo
+     *  relativa de Discord (`<t:…:R>`), que ya se lee "en 5 segundos". */
+    selfDestruct: (when: string) => `-# Este mensaje se autodestruirá ${when}`,
+    /** Tirada de dados escrita fuera de sus canales asignados. */
+    wrongChannelDice: (channelIds: string[]) =>
+      `Las tiradas de dados solo funcionan en ${channelList(channelIds)}\n¡Sigue el protocolo, héroe! 🌙`,
     batalla: {
       description:  "Inicia una batalla en este canal eligiendo el nombre de cada bando",
       channelOnly:  "Este comando solo puede usarse en un canal de texto o hilo del servidor.",
@@ -281,35 +317,45 @@ export const T = {
       guildOnly:       "Este comando solo funciona en un servidor.",
       guildOnlyShort:  "Solo funciona en un servidor.",
       balanceFooter:   (money: number) => `Balance: ${money} monedas`,
+      /** /chambear y /crimen bloqueados por tener demasiado dinero. */
+      tooRichTitle:
+        "# ⚠️ Alto ahí héroe\n" +
+        "-# Esta es una intervención de parte de tu asistente favorita",
+      tooRich:         (money: number) =>
+        `Los comandos \`/chambear\` y \`/crimen\` son para aquellos más necesitados, y tu cuenta bancaria acumula **🪙 ${money.toLocaleString("es-CL")}**. No puedes continuar haciendo uso de estos beneficios!\n\n` +
+        "🌙 Sin embargo, todavía puedes seguir amasando tu fortuna con las recompensas normales de actividades y eventos.\n\n" +
+        "-# Aunque sería bueno que ayudaras con la economía antes de que haya inflación gracias a ti.\n\n" +
+        "🛒 ¡Gasta en la tienda de la ciudad para volver a ocupar este beneficio!"
     },
     chambear: {
       description:          "Chambea y gana monedas",
       cooldown:             (dueUnix: number) => `Aún estás cansado. Vuelve <t:${dueUnix}:R>.`,
       reminderCmd:          "/chambear",
-      reminderDm:           "⏰ Ya puedes volver a chambear: usa `/chambear`.",
       reminderAvailableNow: "Ya puedes usar `/chambear` ahora mismo.",
       reminderPromise:      (dueUnix: number) =>
-        `✅ Te avisaré por DM <t:${dueUnix}:R> cuando puedas usar \`/chambear\` de nuevo.`,
+        `Te enviaré un mensaje de recordatorio <t:${dueUnix}:R> para que puedas volver a usar \`/chambear\`.`,
     },
     crimen: {
       description:          "Comete un crimen y arriésgate a ganar (o perder) monedas",
       cooldown:             (dueUnix: number) => `Las aguas aún están agitadas. Vuelve <t:${dueUnix}:R>.`,
       reminderCmd:          "/crimen",
-      reminderDm:           "⏰ Ya puedes volver a delinquir: usa `/crimen`.",
       reminderAvailableNow: "Ya puedes usar `/crimen` ahora mismo.",
       reminderPromise:      (dueUnix: number) =>
-        `✅ Te avisaré por DM <t:${dueUnix}:R> cuando puedas usar \`/crimen\` de nuevo.`,
+        `Te enviaré un mensaje de recordatorio <t:${dueUnix}:R> para que puedas volver a usar \`/crimen\`.`,
     },
     billetera: {
       description:  "Muestra tu dinero",
-      rankField:    "Lugar en el ranking",
-      moneyField:   "Dinero",
+      header:
+        "# 🏦 Consulta de estado de cuenta\n" +
+        "-# 🔎 Tu asistente B.E.L.L está revisando tus transacciones bancarias.",
+      balance:      (money: number) => `💰 Saldo actual: **🪙 ${money.toLocaleString("es-CL")}**`,
+      lastTx:       (date: Date) => `-# 🧾 Última transacción con fecha ${formatTxDate(date)}`,
+      noTx:         "-# 🧾 Aún no tienes transacciones registradas.",
       rank:         (n: number) => {
-        const medal = n === 1 ? "🥇 " : n === 2 ? "🥈 " : n === 3 ? "🥉 " : "";
-        return `${medal}#${n}`;
+        const icon = n === 1 ? "🥇" : n === 2 ? "🥈" : n === 3 ? "🥉" : "📊";
+        return `${icon} Tu estado actual te deja en el puesto **#${n}** del ranking.`;
       },
-      unranked:     "—",
-      money:        (money: number) => `🪙 ${money.toLocaleString("es-CL")}`,
+      unranked:     "📊 Tu estado actual aún no te deja en el ranking.",
     },
     comprar: {
       description:         "Compra un item de la tienda",
@@ -321,10 +367,14 @@ export const T = {
       optionItemDesc: "Item que quieres usar",
       notOwned:       "No tienes ese item en tu inventario.",
       itemGone:       "Ese item ya no existe.",
-      used:           (emoji: string, name: string, remaining: number) =>
+      receiptTitle:   "# 🧾 Comprobante de Uso\n" +
+        "-# Copia este link para cuando administración te solicite el recibo",
+      used:           (emoji: string, name: string, quantity: number) =>
+        `**Items usados:** ${emoji} ${name} x${quantity}`,
+      remaining:      (name: string, remaining: number) =>
         remaining > 0
-          ? `✅ Usaste ${emoji} **${name}**! ( Te quedan ${remaining} )`
-          : `✅ Usaste ${emoji} **${name}**. Ese era el último.`,
+          ? `-# Todavía te quedan **${remaining} unidades** de **${name}**`
+          : `-# Te quedaste sin más **${name}**`,
     },
     tienda: {
       description:     "Muestra los items disponibles para comprar",
@@ -336,12 +386,16 @@ export const T = {
       priceLabel:      (price: number) => price.toLocaleString("es-CL"),
       invalidButton:   "Botón inválido.",
       itemGone:        "Ese item ya no existe.",
+      insufficientTitle: "# ❌ E.R.R.O.R\n" +
+        "-# Se reporta que el usuario no tiene fondos suficientes para esta compra.",
       insufficient:    (need: number, have: number) =>
-        `❌ No tienes suficiente dinero para comprar este item.\nEste item cuesta 🪙 **${need.toLocaleString("es-CL")}**, pero actualmente solo tienes 🪙 **${have.toLocaleString("es-CL")}**.`,
-      bought:          (emoji: string, name: string, quantity: number) =>
-        quantity === 1
-          ? `✅ Compraste ${emoji} **${name}**.\nUsa este item con el comando \`/usar\`.`
-          : `✅ Compraste ${quantity} × ${emoji} **${name}**.\nUsa estos items con el comando \`/usar\`.`,
+        `Esta compra cuesta **🪙 ${need.toLocaleString("es-CL")}**, pero actualmente solo tienes **🪙 ${have.toLocaleString("es-CL")}**. ¡Vuelve cuando tengas el dinero suficiente!`,
+      receiptTitle:    "# 🧾 Comprobante de Compra\n" +
+        "-# Estos ítems se añaden automáticamente a tu inventario. Puedes usarlos con el comando `/usar`",
+      receiptLine:     (emoji: string, name: string, quantity: number) =>
+        `${emoji} ${name} x ${quantity}`,
+      receiptTotal:    (total: number) => `**Total: 🪙 ${total.toLocaleString("es-CL")}**`,
+      receiptThanks:   "-# ¡Gracias por aportar a la economía, héroe!",
     },
     inventario: {
       description:   "Muestra tu inventario",
@@ -387,6 +441,24 @@ export const T = {
     },
     reminders: {
       buttonLabel:   "Recuérdamelo",
+      /** DM que llega cuando vence el cooldown. `hour` es la hora en Chile
+       *  (0-23) y decide el saludo y el ícono de la ciudad. */
+      /** `channelIds`: canales asignados al comando en el servidor del
+       *  recordatorio; si hay, se nombran para que sepa dónde usarlo. */
+      dm:            (command: string, hour: number, channelIds: string[] = []) => {
+        const [greeting, city] =
+          hour >= 6 && hour < 12  ? ["# Buenos días",   "🏙️"] :
+          hour >= 12 && hour < 20 ? ["# Buenas tardes", "🌆"] :
+                                    ["# Buenas noches", "🌃"];
+        return `${greeting} héroe 🌙!\n` +
+          `⏰ Según la hora de tu solicitud, ¡Ya puedes volver a utilizar \`/${command}\`!\n` +
+          (channelIds.length ? "Recuerda utilizarlo en su canal correspondiente: \n" : "") +
+          (channelIds.length ? `${channelList(channelIds)}\n` : "") +
+          `-# — La ciudad del olvido te espera ${city}`;
+      },
+      registeredTitle:
+        "# ⏰ Solicitud de recordatorio\n" +
+        "-# Se ha recibido tu solicitud. Esta acción es irreversible.",
       invalidButton: "Botón inválido.",
       notYours:      "Este botón no es para ti.",
       noAccount:     "No tienes cuenta en la economía aún.",

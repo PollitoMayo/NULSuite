@@ -7,8 +7,7 @@ import {
   TextDisplayBuilder,
 } from "discord.js";
 import { TopLevelCommand } from "../types/Command.js";
-import { grantDirect, listGuildItems } from "../services/economy.js";
-import { isBotAdmin } from "../config.js";
+import { grantDirect, isBotAdmin, listGuildItems } from "../services/economy.js";
 import { T } from "../texts.js";
 import { buildErrorContainer } from "./usar.js";
 import { COLOR_PRIMARY } from "../theme.js";
@@ -63,7 +62,7 @@ export const topLevelCommand: TopLevelCommand = {
       });
       return;
     }
-    if (!isBotAdmin(interaction.user.id)) {
+    if (!(await isBotAdmin(interaction.guildId, interaction.user.id))) {
       await interaction.reply({
         flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
         components: [buildErrorContainer(T.economy.recompensa.noPermission)],

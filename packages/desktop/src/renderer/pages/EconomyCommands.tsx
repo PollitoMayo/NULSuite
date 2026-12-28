@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useApi, request } from "../hooks/useApi.js";
 import { useGuildId } from "../hooks/useGuildId.js";
 import DiscordMarkdown from "../components/DiscordMarkdown.js";
@@ -22,48 +22,90 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "CRIME", label: "/crimen" },
 ];
 
+type Counts = Record<Tab, number | null>;
+
+/** Pestaña "Mensajes personalizados" de B.E.L.L: los textos que responde
+ *  la asistente en /info, /chambear y /crimen. Lista lateral de comandos con
+ *  cuántos mensajes tiene cada uno; a la derecha, los del seleccionado. */
 export default function EconomyCommands() {
   const guildId = useGuildId();
-  const [tab, setTab] = useState<Tab>("INFO");
+  const [tab, setTab]       = useState<Tab>("INFO");
+  const [counts, setCounts] = useState<Counts>({ INFO: null, WORK: null, CRIME: null });
 
-  if (!guildId) {
-    return (
-      <div className="empty-state">
-        <p className="empty-title">Falta configurar el Guild ID</p>
-        <p className="muted">Ve a Ajustes y escribe el ID del servidor de Discord antes de usar esta sección.</p>
-      </div>
-    );
-  }
+  const setCount = useCallback((id: Tab, n: number) => {
+    setCounts((c) => (c[id] === n ? c : { ...c, [id]: n }));
+  }, []);
+
+  // Cuentas iniciales de los tres, para la lista lateral.
+  useEffect(() => {
+    setCounts({ INFO: null, WORK: null, CRIME: null });
+    const g = encodeURIComponent(guildId);
+    request<InfoTextDto[]>(`/info/texts?guildId=${g}`)
+      .then((r) => r.success && r.data && setCount("INFO", r.data.length)).catch(() => null);
+    for (const kind of ["WORK", "CRIME"] as const) {
+      request<EconomyCommandBundleDto>(`/economy/commands/${kind}?guildId=${g}`)
+        .then((r) => r.success && r.data && setCount(kind, r.data.successTexts.length + r.data.failTexts.length))
+        .catch(() => null);
+    }
+  }, [guildId, setCount]);
+
+  const current = TABS.find((t) => t.id === tab)!;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", flex: 1, overflow: "hidden" }}>
-      <div className="page-header">
-        <div>
-          <p className="page-title">B.E.L.L</p>
-          <p className="page-subtitle">Configura los comandos que responde la asistente del server</p>
-        </div>
-      </div>
+    <div style={{ display: "flex", gap: 24, alignItems: "flex-start", flexWrap: "wrap" }}>
+      <nav
+        aria-label="Comandos con mensajes"
+        style={{
+          flex: "0 0 190px", display: "flex", flexDirection: "column", gap: 2,
+          background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 10, padding: 6,
+          position: "sticky", top: 0,
+        }}
+      >
+        {TABS.map((t) => {
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              aria-current={active ? "page" : undefined}
+              onClick={() => setTab(t.id)}
+              style={{
+                display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8,
+                padding: "8px 10px 8px 12px", borderRadius: 6, fontSize: 14, textAlign: "left",
+                fontFamily: "monospace", fontWeight: active ? 700 : 500,
+                color: active ? "var(--text)" : "var(--text-muted)",
+                background: active ? "var(--surface-hover)" : "transparent",
+                border: "none",
+                boxShadow: active ? "inset 3px 0 0 var(--accent)" : "none",
+              }}
+            >
+              <span>{t.label}</span>
+              <span
+                aria-label={counts[t.id] === null ? undefined : `${counts[t.id]} mensajes`}
+                style={{ fontFamily: "inherit", fontSize: 12, fontWeight: 500, color: "var(--text-muted)", minWidth: 16, textAlign: "right" }}
+              >
+                {counts[t.id] ?? "·"}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
 
-      <div style={{ padding: "0 28px", display: "flex", gap: 8, borderBottom: "1px solid var(--border)" }}>
-        {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? "" : "ghost"} onClick={() => setTab(t.id)}
-            style={{ borderRadius: 0, borderBottom: tab === t.id ? "2px solid var(--accent)" : "2px solid transparent" }}>
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      <div style={{ flex: 1, overflowY: "auto", padding: "24px 28px" }}>
+      <section style={{ flex: "1 1 420px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+        <h2 style={{ margin: 0, fontSize: 16 }}>
+          Mensajes de <span style={{ fontFamily: "monospace" }}>{current.label}</span>
+        </h2>
         {tab === "INFO"
-          ? <InfoPanel guildId={guildId} />
-          : <CommandPanel key={tab} kind={tab} guildId={guildId} />}
-      </div>
+          ? <InfoPanel guildId={guildId} onCount={(n) => setCount("INFO", n)} />
+          : <CommandPanel key={tab} kind={tab} guildId={guildId} onCount={(n) => setCount(tab, n)} />}
+      </section>
     </div>
   );
 }
 
-function InfoPanel({ guildId }: { guildId: string }) {
+function InfoPanel({ guildId, onCount }: { guildId: string; onCount: (n: number) => void }) {
   const { data, error, call } = useApi<InfoTextDto[]>();
+  useEffect(() => { if (data) onCount(data.length); }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft]           = useState("");
   const [saving, setSaving]         = useState(false);
   const [editingId, setEditingId]   = useState<string | null>(null);
@@ -210,8 +252,15 @@ function InfoPanel({ guildId }: { guildId: string }) {
   );
 }
 
-function CommandPanel({ kind, guildId }: { kind: EconomyCommandKind; guildId: string }) {
+function CommandPanel({ kind, guildId, onCount }: {
+  kind: EconomyCommandKind;
+  guildId: string;
+  onCount: (n: number) => void;
+}) {
   const { data, error, call } = useApi<EconomyCommandBundleDto>();
+  useEffect(() => {
+    if (data) onCount(data.successTexts.length + data.failTexts.length);
+  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { refresh(); /* eslint-disable-line react-hooks/exhaustive-deps */ }, [kind, guildId]);
   function refresh() { call(`/economy/commands/${kind}?guildId=${encodeURIComponent(guildId)}`); }
 

@@ -19,7 +19,11 @@ import { db } from "../db/client.js";
 
 export type RunResult =
   | { outcome: "SUCCESS" | "FAIL"; amount: number; text: string; newBalance: number }
-  | { outcome: "COOLDOWN"; remainingMs: number };
+  | { outcome: "COOLDOWN"; remainingMs: number }
+  | { outcome: "TOO_RICH"; balance: number };
+
+/** Con más de este saldo, /chambear y /crimen dejan de estar disponibles. */
+export const RICH_LIMIT = 10_000;
 
 /** Sensible defaults when a guild hasn't configured the command yet. */
 const DEFAULT_CONFIG: Record<EconomyCommandKind, {
@@ -107,6 +111,8 @@ export async function runEconomyCommand(args: {
   if (!user.active) {
     return { outcome: "FAIL", amount: 0, text: "Tu cuenta está desactivada.", newBalance: user.money };
   }
+  // Antes del cooldown: no se consume ni se registra nada.
+  if (user.money > RICH_LIMIT) return { outcome: "TOO_RICH", balance: user.money };
 
   const [cfgRow] = await db
     .select()
@@ -345,6 +351,17 @@ export async function getCooldownDueAt(
 
   const dueAt = cd.lastUsedAt.getTime() + cooldownSeconds * 1000;
   return dueAt > Date.now() ? dueAt : null;
+}
+
+/** ¿Puede este usuario usar comandos de moderación como /recompensa en este
+ *  guild? Se configura desde Ajustes → Administradores en el panel. */
+export async function isBotAdmin(guildId: string, discordId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ isAdmin: users.isAdmin })
+    .from(users)
+    .where(and(eq(users.guildId, guildId), eq(users.discordId, discordId)))
+    .limit(1);
+  return row?.isAdmin ?? false;
 }
 
 /** 1-based rank of a user in the guild leaderboard. Returns null if the user
@@ -617,6 +634,17 @@ export type HistoryEntry = {
   createdAt:     Date;
   item:          Item | null;
 };
+
+/** Fecha de la transacción más reciente del usuario, o null si no tiene. */
+export async function getLastTransactionAt(userId: string): Promise<Date | null> {
+  const [row] = await db
+    .select({ createdAt: economyTransactions.createdAt })
+    .from(economyTransactions)
+    .where(eq(economyTransactions.userId, userId))
+    .orderBy(desc(economyTransactions.createdAt))
+    .limit(1);
+  return row?.createdAt ?? null;
+}
 
 export async function getUserHistory(args: {
   guildId:   string;

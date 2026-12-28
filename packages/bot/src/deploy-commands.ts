@@ -1,6 +1,5 @@
 import { readdirSync } from "fs";
 import { join } from "path";
-import { REST, Routes } from "discord.js";
 import {
   isContextMenuCommand,
   isTopLevelCommand,
@@ -14,23 +13,18 @@ import {
   LEGACY_COMMANDS_ENABLED,
   LEGACY_COMMAND_FILES,
 } from "./config.js";
+import { buildCommandBody, putCommands } from "./services/registerCommands.js";
 
-const token = process.env.DISCORD_TOKEN!;
-const clientId = process.env.CLIENT_ID!;
-const guildId = process.env.GUILD_ID;
-const isDev = process.env.NODE_ENV === "development";
-
-if (!token || !clientId) {
-  throw new Error("DISCORD_TOKEN and CLIENT_ID must be set.");
-}
+// El bot ya registra los comandos al arrancar; este script sirve para
+// hacerlo a mano sin reiniciarlo. Ambos usan las descripciones del panel.
 
 (async () => {
   const commandsPath = join(__dirname, "commands");
   const ext = __filename.endsWith(".ts") ? ".ts" : ".js";
   const commandFiles = readdirSync(commandsPath).filter((f) => f.endsWith(ext));
 
-  const contextMenuDefs: object[] = [];
-  const topLevelDefs:    object[] = [];
+  const contextMenuDefs: CommandModule[] = [];
+  const topLevelDefs:    CommandModule[] = [];
 
   for (const file of commandFiles) {
     if (!BATTLES_ENABLED && BATTLE_COMMAND_FILES.has(file)) {
@@ -52,23 +46,17 @@ if (!token || !clientId) {
 
     for (const entry of entries) {
       if (isContextMenuCommand(entry)) {
-        contextMenuDefs.push(entry.data.toJSON());
+        contextMenuDefs.push(entry);
         console.log(`[Deploy] Added context menu command: ${entry.data.name}`);
       } else if (isTopLevelCommand(entry)) {
-        topLevelDefs.push(entry.data.toJSON());
+        topLevelDefs.push(entry);
         console.log(`[Deploy] Added top-level command: /${entry.data.name}`);
       }
     }
   }
 
-  const body = [...contextMenuDefs, ...topLevelDefs];
-  const rest = new REST().setToken(token);
-
-  if (isDev && guildId) {
-    await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body });
-    console.log(`[Deploy] Registered ${contextMenuDefs.length} context menu + ${topLevelDefs.length} top-level command(s) (DEV) in guild ${guildId}`);
-  } else {
-    await rest.put(Routes.applicationCommands(clientId), { body });
-    console.log(`[Deploy] Registered ${contextMenuDefs.length} context menu + ${topLevelDefs.length} top-level command(s) (PROD)`);
-  }
+  const body  = await buildCommandBody([...contextMenuDefs, ...topLevelDefs]);
+  const where = await putCommands(body);
+  console.log(`[Deploy] Registered ${contextMenuDefs.length} context menu + ${topLevelDefs.length} top-level command(s) in ${where}`);
+  process.exit(0); // cierra el pool de la base
 })();

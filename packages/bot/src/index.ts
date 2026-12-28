@@ -10,6 +10,8 @@ import { loadCommands } from "./handlers/commandHandler.js";
 import { loadEvents } from "./handlers/eventHandler.js";
 import { runMigrations } from "./db/migrate.js";
 import { initReminders } from "./services/reminders.js";
+import { syncBotCommands } from "./services/commandChannels.js";
+import { registerLoadedCommands } from "./services/registerCommands.js";
 
 const token = process.env.DISCORD_TOKEN;
 
@@ -25,6 +27,10 @@ const client = new ExtendedClient();
     console.log("[DB] Migrations up to date.");
   }
   await loadCommands(client);
+  await syncBotCommands(client).catch((err) => console.error("[Commands] Sync to DB failed:", err));
+  // Discord guarda su propia copia de nombre/descripción/opciones: para que
+  // tome los cambios del panel hay que volver a registrar los comandos.
+  await registerLoadedCommands(client).catch((err) => console.error("[Register] Failed:", err));
   await loadEvents(client);
   await client.login(token);
   await initReminders(client);

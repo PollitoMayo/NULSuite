@@ -6,6 +6,8 @@ import { SHOP_BUTTON_PREFIX, handleShopButton } from "../commands/tienda.js";
 import { INVENTORY_BUTTON_PREFIX, handleInventoryButton } from "../commands/inventario.js";
 import { buildErrorContainer } from "../commands/usar.js";
 import { BATTLES_ENABLED } from "../config.js";
+import { buildWrongChannelContainer, getCommandChannels } from "../services/commandChannels.js";
+import { T } from "../texts.js";
 
 const COMMAND_TIMEOUT_MS = 10_000;
 
@@ -106,6 +108,25 @@ export const event = {
     const command = client.topLevelCommands.get(interaction.commandName);
     const label = `/${interaction.commandName}`;
     if (!command) return;
+
+    // Canales asignados desde el panel. Los hilos cuentan como su canal padre.
+    if (interaction.guildId) {
+      const allowed = await getCommandChannels(interaction.guildId, interaction.commandName).catch((err) => {
+        console.error(`[Commands] Channel lookup failed for ${label}:`, err);
+        return [] as string[];
+      });
+      const here = interaction.channel;
+      const parentId = here && "parentId" in here && here.isThread() ? here.parentId : null;
+      const inAllowed = allowed.includes(interaction.channelId) || (!!parentId && allowed.includes(parentId));
+      if (allowed.length && !inAllowed) {
+        await interaction.reply({
+          // Público por ahora; más adelante se volverá efímero.
+          flags:      MessageFlags.IsComponentsV2,
+          components: [buildWrongChannelContainer(T.commands.wrongChannel(allowed))],
+        }).catch(() => null);
+        return;
+      }
+    }
 
     const deferTimer = setTimeout(async () => {
       if (!interaction.replied && !interaction.deferred) {

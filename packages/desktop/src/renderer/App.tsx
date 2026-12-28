@@ -9,8 +9,8 @@ import Items from "./pages/Items.js";
 import Rewards from "./pages/Rewards.js";
 import EconomyUserInventory from "./pages/EconomyUserInventory.js";
 import EconomyUserHistory from "./pages/EconomyUserHistory.js";
-import EconomyCommands from "./pages/EconomyCommands.js";
 import Settings from "./pages/Settings.js";
+import Bell from "./pages/Bell.js";
 import UpdateBanner from "./components/UpdateBanner.js";
 import { getToken, clearToken } from "./hooks/useApi.js";
 
@@ -70,7 +70,7 @@ export default function App() {
     if (view.page === "economy-user-history") {
       return <EconomyUserHistory user={view.user} onBack={() => setView({ page: "users" })} />;
     }
-    if (view.page === "bell")               return <EconomyCommands />;
+    if (view.page === "bell")               return <Bell />;
     if (view.page === "settings")           return <Settings />;
     if (view.page === "user-characters") {
       return (

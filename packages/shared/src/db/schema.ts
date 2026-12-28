@@ -165,6 +165,9 @@ export const users = pgTable(
     username:  text("username").notNull(),
     money:     integer("money").notNull().default(0),
     active:    boolean("active").notNull().default(true),
+    /** Puede usar comandos de moderación (p. ej. /recompensa). Se configura
+     *  desde Ajustes en el panel de administración. */
+    isAdmin:   boolean("is_admin").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -358,3 +361,75 @@ export type Reward                 = typeof rewards.$inferSelect;
 export type NewReward              = typeof rewards.$inferInsert;
 export type RewardItem             = typeof rewardItems.$inferSelect;
 export type NewRewardItem          = typeof rewardItems.$inferInsert;
+
+// ──────── Comandos y canales ────────
+
+/** Comandos slash que el bot tiene cargados. El bot reescribe esta tabla al
+ *  arrancar; el panel la lee para listar los comandos configurables. */
+export const botCommands = pgTable("bot_commands", {
+  name:        text("name").primaryKey(),
+  /** Descripción definida en el código. La reescribe el bot al arrancar. */
+  description: text("description").notNull().default(""),
+  /** Descripción editada desde el panel. Si existe, es la que el bot registra
+   *  en Discord al arrancar. El bot nunca la toca. */
+  descriptionOverride: text("description_override"),
+  /** "slash": comando registrado en Discord. "message": función que el bot
+   *  detecta en los mensajes del chat (p. ej. las tiradas de dados); no se
+   *  registra en Discord y su descripción no se edita. */
+  kind:        text("kind").notNull().default("slash"),
+  updatedAt:   timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Canales de texto de cada guild donde está el bot. El bot los sincroniza al
+ *  arrancar y cuando se crean, renombran o borran. */
+export const guildChannels = pgTable("guild_channels", {
+  id:           text("id").primaryKey(),
+  guildId:      text("guild_id").notNull(),
+  name:         text("name").notNull(),
+  /** Nombre de la categoría que lo contiene, si tiene. */
+  categoryName: text("category_name"),
+  position:     integer("position").notNull().default(0),
+  updatedAt:    timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Canales a los que está restringido un comando en un guild (una fila por
+ *  canal). Sin filas = el comando funciona en cualquier canal. */
+export const commandChannels = pgTable(
+  "command_channels",
+  {
+    id:          uuid("id").primaryKey().defaultRandom(),
+    guildId:     text("guild_id").notNull(),
+    commandName: text("command_name").notNull(),
+    channelId:   text("channel_id").notNull(),
+    updatedAt:   timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    guildCommandChannelUnique: unique("command_channels_guild_command_channel_unique")
+      .on(t.guildId, t.commandName, t.channelId),
+  }),
+);
+
+export type BotCommand     = typeof botCommands.$inferSelect;
+export type GuildChannel   = typeof guildChannels.$inferSelect;
+export type CommandChannel = typeof commandChannels.$inferSelect;
+
+/** Miembros humanos de cada guild donde está el bot. El bot los sincroniza al
+ *  arrancar y cuando alguien entra, sale o cambia de nombre. */
+export const guildMembers = pgTable(
+  "guild_members",
+  {
+    id:          uuid("id").primaryKey().defaultRandom(),
+    guildId:     text("guild_id").notNull(),
+    discordId:   text("discord_id").notNull(),
+    username:    text("username").notNull(),
+    /** Apodo en el servidor, o nombre global, o username. */
+    displayName: text("display_name").notNull(),
+    avatarUrl:   text("avatar_url"),
+    updatedAt:   timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    guildMemberUnique: unique("guild_members_guild_discord_unique").on(t.guildId, t.discordId),
+  }),
+);
+
+export type GuildMember = typeof guildMembers.$inferSelect;

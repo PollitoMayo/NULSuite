@@ -62,6 +62,14 @@ export const groups: CommandGroup[] = [
     ],
   },
   {
+    // Funcionan sin comando: el bot los detecta o los publica solo.
+    name: "Eventos",
+    commands: [
+      { slug: "dados", title: "Tirar dados", emoji: "🎲", description: "Tira dados o calcula escribiendo en el chat, sin comando", seenBy: "Todo el canal", who: "Todos" },
+      { slug: "despedida", title: "Despedida", emoji: "🪦", description: "Avisa cuando alguien se va del servidor", seenBy: "Los canales elegidos", who: "Automático" },
+    ],
+  },
+  {
     name: "Moderación",
     commands: [
       {
@@ -81,7 +89,6 @@ export const groups: CommandGroup[] = [
 const unlisted: CommandInfo[] = [
   { slug: "batalla", title: "/batalla", emoji: "⚔️", description: T.commands.batalla.description, seenBy: "Todo el canal", who: "Todos" },
   { slug: "finalizar-batalla", title: T.commands.battleEnd.name, emoji: "🛑", description: "Cierra una batalla en curso desde el menú del mensaje", seenBy: "Todo el canal", who: "Todos" },
-  { slug: "dados", title: "Tirar dados", emoji: "🎲", description: "Tira dados o calcula escribiendo en el chat, sin comando", seenBy: "Todo el canal", who: "Todos" },
 ];
 
 export const commands: CommandInfo[] = [...groups.flatMap((g) => g.commands), ...unlisted];

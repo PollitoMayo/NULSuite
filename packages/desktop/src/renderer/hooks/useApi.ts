@@ -28,8 +28,16 @@ async function request<T>(
       ...options.headers,
     },
   });
-  return res.json() as Promise<ApiResponse<T>>;
+  const body = (await res.json()) as ApiResponse<T>;
+  // Token vencido o inválido. El login tiene su propio 401 ("Credenciales
+  // inválidas"), así que ese se deja pasar tal cual.
+  if (res.status === 401 && path !== "/auth/login") {
+    return { ...body, success: false, error: SESSION_EXPIRED };
+  }
+  return body;
 }
+
+export const SESSION_EXPIRED = "Necesitas volver a iniciar sesión";
 
 export function useApi<T>() {
   const [data, setData] = useState<T | null>(null);

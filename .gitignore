@@ -3,3 +3,5 @@ dist/
 .env
 .env.*
 tsconfig.build.json
+rol-dev/
+.DS_Store

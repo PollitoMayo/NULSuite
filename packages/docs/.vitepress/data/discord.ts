@@ -71,6 +71,8 @@ function inline(s: string): string {
     // En las vistas previas `<t:N:R>` lleva minutos, no un timestamp real.
     .replace(/&lt;t:(\d+):R&gt;/g, '<span class="dc-time">en $1 minutos</span>')
     .replace(/&lt;@([^&]+)&gt;/g, '<span class="dc-mention">@$1</span>')
+    // En las vistas previas `<#…>` lleva el nombre del canal, no su ID.
+    .replace(/&lt;#([^&]+)&gt;/g, '<span class="dc-mention">#$1</span>')
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/\*(.+?)\*/g, "<em>$1</em>")
     .replace(/(^|\s)_(.+?)_(?=\s|$)/g, "$1<em>$2</em>");

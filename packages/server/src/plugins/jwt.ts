@@ -12,7 +12,7 @@ export default fp(async (app: FastifyInstance) => {
     try {
       await req.jwtVerify();
     } catch {
-      reply.code(401).send({ success: false, error: "Unauthorized" });
+      reply.code(401).send({ success: false, error: "Necesitas volver a iniciar sesión" });
     }
   });
 });

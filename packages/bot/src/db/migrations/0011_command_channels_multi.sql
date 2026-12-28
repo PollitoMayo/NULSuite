@@ -1,0 +1,2 @@
+ALTER TABLE "command_channels" DROP CONSTRAINT "command_channels_guild_command_unique";--> statement-breakpoint
+ALTER TABLE "command_channels" ADD CONSTRAINT "command_channels_guild_command_channel_unique" UNIQUE("guild_id","command_name","channel_id");

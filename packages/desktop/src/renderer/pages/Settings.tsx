@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { getGuildId, setGuildId, useGuildId } from "../hooks/useGuildId.js";
+import AdminsSection from "../components/AdminsSection.js";
 
 const PRESETS = [
   { id: "419723318342582282",  label: "B.E.L.L ( DEV )" },
@@ -75,6 +76,8 @@ export default function Settings() {
             })}
           </div>
         </section>
+
+        <AdminsSection />
 
         <form
           onSubmit={save}

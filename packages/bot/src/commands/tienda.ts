@@ -12,6 +12,7 @@ import {
   SlashCommandBuilder,
   TextDisplayBuilder,
 } from "discord.js";
+import type { Item } from "@nul/shared";
 import { TopLevelCommand } from "../types/Command.js";
 import { buyItem, listGuildItems } from "../services/economy.js";
 import { T } from "../texts.js";
@@ -24,14 +25,25 @@ function buildEmptyShopContainer(): ContainerBuilder {
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(T.economy.tienda.empty));
 }
 
-/** Confirmación V2 de compra exitosa (barra primaria). Se comparte entre
- *  `/comprar` y el botón de compra de `/tienda`. */
-export function buildBoughtContainer(emoji: string, name: string, bought: number): ContainerBuilder {
+/** Boleta V2 de compra exitosa (barra primaria): título + subtítulo, detalle
+ *  con total y agradecimiento. Se comparte entre `/comprar` y el botón de
+ *  compra de `/tienda`. */
+export function buildBoughtContainer(item: Item, bought: number): ContainerBuilder {
+  const S = T.economy.tienda;
+  const amount = item.price * bought;
+  const divider = () =>
+    new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small);
   return new ContainerBuilder()
     .setAccentColor(COLOR_PRIMARY)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(S.receiptTitle))
+    .addSeparatorComponents(divider())
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(T.economy.tienda.bought(emoji, name, bought)),
-    );
+      new TextDisplayBuilder().setContent(
+        `${S.receiptLine(item.emoji || DEFAULT_ITEM_EMOJI, item.name, bought)}\n${S.receiptTotal(amount)}`,
+      ),
+    )
+    .addSeparatorComponents(divider())
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(S.receiptThanks));
 }
 
 /** Mensaje V2 de dinero insuficiente (barra de error). Se comparte entre
@@ -39,6 +51,10 @@ export function buildBoughtContainer(emoji: string, name: string, bought: number
 export function buildInsufficientContainer(need: number, have: number): ContainerBuilder {
   return new ContainerBuilder()
     .setAccentColor(COLOR_ERROR)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(T.economy.tienda.insufficientTitle))
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(T.economy.tienda.insufficient(need, have)),
     );
@@ -189,7 +205,7 @@ export async function handleShopButton(interaction: ButtonInteraction): Promise<
 
     await interaction.reply({
       flags:      MessageFlags.IsComponentsV2,
-      components: [buildBoughtContainer(result.item.emoji || DEFAULT_ITEM_EMOJI, result.item.name, result.bought)],
+      components: [buildBoughtContainer(result.item, result.bought)],
     });
     return;
   }

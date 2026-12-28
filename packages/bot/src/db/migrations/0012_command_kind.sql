@@ -1,0 +1,1 @@
+ALTER TABLE "bot_commands" ADD COLUMN "kind" text DEFAULT 'slash' NOT NULL;

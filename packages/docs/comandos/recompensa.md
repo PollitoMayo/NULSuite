@@ -16,5 +16,5 @@ Hay que indicar `dinero` o `item`, al menos uno.
 
 ## Detalles
 
-- La autorización no depende de los roles de Discord. Los moderadores se definen por su ID en la variable `BOT_ADMIN_IDS` del bot; si está vacía, nadie puede usarlo.
+- La autorización no depende de los roles de Discord. Los moderadores se eligen en el panel de administración, en **Ajustes → Administradores**, entre los usuarios del servidor; si no hay ninguno, nadie puede usarlo.
 - El dinero se crea en el momento: no se descuenta de quien lo entrega.

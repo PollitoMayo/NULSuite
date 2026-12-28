@@ -6,6 +6,8 @@ import {
   ContainerBuilder,
   MessageFlags,
   TextDisplayBuilder,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
   type ButtonInteraction,
   type Client,
 } from "discord.js";
@@ -17,6 +19,7 @@ import {
 } from "@nul/shared";
 import { db } from "../db/client.js";
 import { getCooldownDueAt } from "./economy.js";
+import { getCommandChannels } from "./commandChannels.js";
 import { T } from "../texts.js";
 import { COLOR_PRIMARY, COLOR_SECONDARY } from "../theme.js";
 
@@ -46,10 +49,17 @@ let clientRef: Client | null = null;
  *  cooldowns in this bot never exceed a few hours anyway. */
 const MAX_DELAY_MS = 24 * 60 * 60 * 1000;
 
-const REMIND_TEXT: Record<EconomyCommandKind, string> = {
-  WORK:  T.economy.chambear.reminderDm,
-  CRIME: T.economy.crimen.reminderDm,
+const REMIND_COMMAND: Record<EconomyCommandKind, string> = {
+  WORK:  "chambear",
+  CRIME: "crimen",
 };
+
+/** Hora actual (0-23) en Chile, independiente del TZ del contenedor. */
+function chileHour(): number {
+  return Number(new Intl.DateTimeFormat("es-CL", {
+    timeZone: "America/Santiago", hour: "2-digit", hourCycle: "h23",
+  }).format(new Date()));
+}
 
 const REMIND_AVAILABLE_NOW: Record<EconomyCommandKind, string> = {
   WORK:  T.economy.chambear.reminderAvailableNow,
@@ -83,7 +93,14 @@ async function fire(row: EconomyReminder): Promise<void> {
   timers.delete(row.id);
   try {
     const user = await clientRef?.users.fetch(row.discordId);
-    await user?.send(REMIND_TEXT[row.kind]);
+    // Canales asignados desde el panel en el servidor donde se pidió.
+    const channelIds = await getCommandChannels(row.guildId, REMIND_COMMAND[row.kind]).catch(() => []);
+    const container = new ContainerBuilder()
+      .setAccentColor(COLOR_PRIMARY)
+      .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(T.economy.reminders.dm(REMIND_COMMAND[row.kind], chileHour(), channelIds)),
+      );
+    await user?.send({ flags: MessageFlags.IsComponentsV2, components: [container] });
   } catch (err) {
     console.warn(`[Reminders] Failed to DM ${row.discordId}:`, err);
   }
@@ -175,5 +192,15 @@ export async function handleRemindButton(interaction: ButtonInteraction): Promis
   });
 
   const dueUnix = Math.floor(dueAtMs / 1000);
-  await replyReminderContainer(interaction, COLOR_PRIMARY, REMIND_PROMISE[kind](dueUnix));
+  const registered = new ContainerBuilder()
+    .setAccentColor(COLOR_PRIMARY)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(T.economy.reminders.registeredTitle))
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(REMIND_PROMISE[kind](dueUnix)));
+  await interaction.reply({
+    flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    components: [registered],
+  });
 }

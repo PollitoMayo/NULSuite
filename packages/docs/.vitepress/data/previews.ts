@@ -78,8 +78,17 @@ const bag = (quantity: number, to: string): Message =>
     { type: "buttons", buttons: nav(E.inventario.pageFooter(1, 1)) },
   ], { ephemeral: true });
 
-const bought = (n: number) => [text(E.tienda.bought(POTION.emoji, POTION.name, n))];
-const used   = (n: number) => [text(E.usar.used(POTION.emoji, POTION.name, n))];
+const bought = (n: number) => [
+  text(E.tienda.receiptTitle), line,
+  text(`${E.tienda.receiptLine(POTION.emoji, POTION.name, n)}\n${E.tienda.receiptTotal(POTION.price * n)}`), line,
+  text(E.tienda.receiptThanks),
+];
+const usedReceipt = (it: typeof POTION, left: number) => [
+  text(E.usar.receiptTitle), line,
+  text(E.usar.used(it.emoji, it.name, 1)), line,
+  text(E.usar.remaining(it.name, left)),
+];
+const used = (n: number) => usedReceipt(POTION, n);
 
 // ---------------- Ranking ----------------
 
@@ -144,6 +153,37 @@ const turnButtons: Button[] = [
   { label: B.attack.escapeButtonLabel, style: "danger" },
 ];
 
+/** Confirmación efímera del botón Recuérdamelo + el DM que llega después. */
+const reminderScene = (cmd: "chambear" | "crimen"): Scene => ({
+  id: "recordatorio", label: "Recordatorio",
+  caption: "El bot confirma y te escribe por mensaje directo cuando puedas volver. Si el comando tiene canales asignados, el mensaje los nombra. Pulsa las pestañas de mañana, tarde y noche para ver cómo cambia el saludo.",
+  messages: [
+    { container: { color: PRIMARY, blocks: [text(E.reminders.registeredTitle), line, text(E[cmd].reminderPromise(42))] }, ephemeral: true },
+    { container: { color: PRIMARY, blocks: [text(E.reminders.dm(cmd, 21, ["economía"]))] } },
+  ],
+});
+
+/** Solo el DM de recordatorio, a una hora de Chile concreta. */
+const reminderDmScene = (cmd: "chambear" | "crimen", id: string, label: string, hour: number, caption: string): Scene => ({
+  id, label, caption,
+  messages: [{ container: { color: PRIMARY, blocks: [text(E.reminders.dm(cmd, hour))] } }],
+});
+
+const reminderDmScenes = (cmd: "chambear" | "crimen"): Scene[] => [
+  reminderDmScene(cmd, "dm-manana", "DM de mañana", 9,  "Si el aviso llega entre las 06:00 y las 11:59 (hora de Chile)."),
+  reminderDmScene(cmd, "dm-tarde",  "DM de tarde",  16, "Si el aviso llega entre las 12:00 y las 19:59 (hora de Chile)."),
+  reminderDmScene(cmd, "dm-noche",  "DM de noche",  23, "Si el aviso llega entre las 20:00 y las 05:59 (hora de Chile)."),
+];
+
+/** Aviso de B.E.L.L. cuando el saldo supera el límite de /chambear y /crimen. */
+const tooRichScene = (cmd: "chambear" | "crimen"): Scene => ({
+  id: "demasiado-dinero", label: "Demasiado dinero",
+  caption: "Con más de 🪙 10.000 en tu cuenta, este comando deja de estar disponible. Todo el canal ve el aviso.",
+  messages: [reply(cmd, SECONDARY, [
+    text(E.common.tooRichTitle), line, text(E.common.tooRich(12480)),
+  ])],
+});
+
 export const previews: Record<string, Scene[]> = {
   chambear: [
     {
@@ -160,14 +200,9 @@ export const previews: Record<string, Scene[]> = {
         text(E.chambear.cooldown(42)), line, remind("recordatorio"),
       ], { ephemeral: true })],
     },
-    {
-      id: "recordatorio", label: "Recordatorio",
-      caption: "El bot confirma y te escribe por mensaje directo cuando puedas volver.",
-      messages: [
-        { container: { color: PRIMARY, blocks: [text(E.chambear.reminderPromise(42))] }, ephemeral: true },
-        { content: E.chambear.reminderDm },
-      ],
-    },
+    reminderScene("chambear"),
+    ...reminderDmScenes("chambear"),
+    tooRichScene("chambear"),
   ],
 
   crimen: [
@@ -189,26 +224,23 @@ export const previews: Record<string, Scene[]> = {
       id: "espera", label: "Muy pronto",
       caption: "Si todavía no pasa el tiempo de espera, el aviso solo lo ves tú.",
       messages: [reply("crimen", SECONDARY, [
-        text(E.crimen.cooldown(42)), line,
-        { type: "buttons", buttons: [{ emoji: "⏰", label: E.reminders.buttonLabel }] },
+        text(E.crimen.cooldown(42)), line, remind("recordatorio"),
       ], { ephemeral: true })],
     },
+    reminderScene("crimen"),
+    ...reminderDmScenes("crimen"),
+    tooRichScene("crimen"),
   ],
 
   billetera: [
     {
       id: "billetera", label: "Tu billetera",
-      caption: "Tu lugar en el ranking y tu dinero.",
-      messages: [{
-        command: { user: YOU, name: "billetera" },
-        embed: {
-          color: PRIMARY, author: YOU,
-          fields: [
-            { name: E.billetera.rankField,  value: E.billetera.rank(2) },
-            { name: E.billetera.moneyField, value: E.billetera.money(1250) },
-          ],
-        },
-      }],
+      caption: "Tu saldo, tu última transacción y tu lugar en el ranking.",
+      messages: [reply("billetera", PRIMARY, [
+        text(E.billetera.header), line,
+        text(`${E.billetera.balance(1250)}\n${E.billetera.lastTx(new Date("2026-12-28T00:14:00Z"))}`), line,
+        text(E.billetera.rank(2)),
+      ])],
     },
   ],
 
@@ -241,7 +273,7 @@ export const previews: Record<string, Scene[]> = {
     {
       id: "sin-dinero", label: "Sin dinero",
       caption: "Si no te alcanza, no se compra nada y solo tú ves el aviso.",
-      messages: [{ container: { color: ERROR, blocks: [text(E.tienda.insufficient(400, 250))] }, ephemeral: true }],
+      messages: [{ container: { color: ERROR, blocks: [text(E.tienda.insufficientTitle), line, text(E.tienda.insufficient(400, 250))] }, ephemeral: true }],
     },
   ],
 
@@ -266,7 +298,7 @@ export const previews: Record<string, Scene[]> = {
     {
       id: "sin-dinero", label: "Sin dinero",
       caption: "El precio es el total: 3 llaves de 400.",
-      messages: [reply("comprar", ERROR, [text(E.tienda.insufficient(1200, 850))], { ephemeral: true })],
+      messages: [reply("comprar", ERROR, [text(E.tienda.insufficientTitle), line, text(E.tienda.insufficient(1200, 850))], { ephemeral: true })],
     },
   ],
 
@@ -309,7 +341,7 @@ export const previews: Record<string, Scene[]> = {
     {
       id: "ultimo", label: "El último",
       caption: "Cuando gastas la última unidad.",
-      messages: [reply("usar", PRIMARY, [text(E.usar.used(KEY.emoji, KEY.name, 0))])],
+      messages: [reply("usar", PRIMARY, usedReceipt(KEY, 0))],
     },
   ],
 
@@ -348,8 +380,37 @@ export const previews: Record<string, Scene[]> = {
   info: DEFAULT_INFO_TEXTS.map((t, i) => ({
     id: `frase-${i + 1}`, label: `Frase ${i + 1}`,
     caption: "Una de las frases que trae el bot. Cada vez sale una al azar.",
-    messages: [{ command: { user: YOU, name: "info" }, content: t, ephemeral: true }],
+    messages: [reply("info", PRIMARY, [text(t)], { ephemeral: true })],
   })),
+
+  "canal-asignado": [
+    {
+      id: "denegado", label: "Canal equivocado",
+      caption: "Si el comando tiene canales asignados y lo usas en otro, el bot lo rechaza y nombra los canales permitidos. Todo el canal ve el aviso.",
+      channel: "general",
+      messages: [reply("chambear", ERROR, [
+        text(T.commands.wrongChannelTitle), line, text(T.commands.wrongChannel(["economía", "trabajos"])),
+      ])],
+    },
+    {
+      id: "permitido", label: "Canal correcto",
+      caption: "En cualquiera de los canales asignados, o en un hilo dentro de ellos, el comando funciona como siempre.",
+      channel: "economía",
+      messages: [reply("chambear", PRIMARY, [
+        text(`${YOU} trabajó duro y ganó **120** monedas.`), line,
+        { type: "buttons", buttons: [{ emoji: "⏰", label: E.reminders.buttonLabel }] },
+      ])],
+    },
+  ],
+
+  despedida: [
+    {
+      id: "aviso", label: "Alguien se va",
+      caption: "Cuando un miembro sale del servidor, el bot lo anuncia en los canales elegidos en el panel.",
+      channel: "general",
+      messages: [{ container: { color: SECONDARY, blocks: [text(T.events.farewell(OTHER))] } }],
+    },
+  ],
 
   dados: [
     {
@@ -377,6 +438,20 @@ export const previews: Record<string, Scene[]> = {
       messages: [
         { user: YOU, content: "r(50-16)" },
         { replyTo: { user: YOU, text: "r(50-16)" }, content: "🧮 `r(50-16)` = **34**" },
+      ],
+    },
+    {
+      id: "canal", label: "Otro canal",
+      caption: "Si las tiradas tienen canales asignados y escribes una en otro, el bot te dice dónde usarlas. El aviso se borra solo a los 5 segundos.",
+      channel: "general",
+      messages: [
+        { user: YOU, content: "1d20+5 ataque al orco" },
+        {
+          replyTo:   { user: YOU, text: "1d20+5 ataque al orco" },
+          container: { color: ERROR, blocks: [text(T.commands.wrongChannelTitle), line, text(T.commands.wrongChannelDice(["rol"])), line,
+            // En Discord es una marca de tiempo que cuenta hacia atrás.
+            text(T.commands.selfDestruct("en 5 segundos"))] },
+        },
       ],
     },
   ],

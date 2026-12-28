@@ -1,0 +1,1 @@
+ALTER TABLE "bot_commands" ADD COLUMN "description_override" text;

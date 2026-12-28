@@ -1,14 +1,20 @@
 import {
   ChatInputCommandInteraction,
-  EmbedBuilder,
+  ContainerBuilder,
   MessageFlags,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
   SlashCommandBuilder,
+  TextDisplayBuilder,
 } from "discord.js";
 import { TopLevelCommand } from "../types/Command.js";
-import { getOrCreateUser, getUserRank } from "../services/economy.js";
+import { getLastTransactionAt, getOrCreateUser, getUserRank } from "../services/economy.js";
 import { T } from "../texts.js";
 import { COLOR_PRIMARY } from "../theme.js";
 import { buildErrorContainer } from "./usar.js";
+
+const divider = () =>
+  new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small);
 
 export const topLevelCommand: TopLevelCommand = {
   data: new SlashCommandBuilder()
@@ -24,24 +30,31 @@ export const topLevelCommand: TopLevelCommand = {
       return;
     }
 
+    const W = T.economy.billetera;
     const { user: target } = interaction;
     const user = await getOrCreateUser(interaction.guildId, target.id, target.username);
-    const rank = await getUserRank(interaction.guildId, target.id);
+    const [rank, lastTxAt] = await Promise.all([
+      getUserRank(interaction.guildId, target.id),
+      getLastTransactionAt(user.id),
+    ]);
 
-    const embed = new EmbedBuilder()
-      .setColor(COLOR_PRIMARY)
-      .setAuthor({ name: target.username, iconURL: target.displayAvatarURL() })
-      .addFields(
-        {
-          name:  T.economy.billetera.rankField,
-          value: rank !== null ? T.economy.billetera.rank(rank) : T.economy.billetera.unranked,
-        },
-        {
-          name:  T.economy.billetera.moneyField,
-          value: T.economy.billetera.money(user.money),
-        },
+    const container = new ContainerBuilder()
+      .setAccentColor(COLOR_PRIMARY)
+      .addTextDisplayComponents(new TextDisplayBuilder().setContent(W.header))
+      .addSeparatorComponents(divider())
+      .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(
+          `${W.balance(user.money)}\n${lastTxAt ? W.lastTx(lastTxAt) : W.noTx}`,
+        ),
+      )
+      .addSeparatorComponents(divider())
+      .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(rank !== null ? W.rank(rank) : W.unranked),
       );
 
-    await interaction.reply({ embeds: [embed] });
+    await interaction.reply({
+      flags:      MessageFlags.IsComponentsV2,
+      components: [container],
+    });
   },
 };

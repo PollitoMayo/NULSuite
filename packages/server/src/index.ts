@@ -22,6 +22,7 @@ import archetypesRoutes from "./routes/archetypes.js";
 import pokedexRoutes    from "./routes/pokedex.js";
 import superClassesRoutes from "./routes/super-classes.js";
 import economyRoutes      from "./routes/economy.js";
+import guildRoutes        from "./routes/guild.js";
 
 (async () => {
   const app = Fastify({ logger: true });
@@ -38,6 +39,7 @@ import economyRoutes      from "./routes/economy.js";
   await app.register(pokedexRoutes,     { prefix: "/api" });
   await app.register(superClassesRoutes, { prefix: "/api" });
   await app.register(economyRoutes,      { prefix: "/api" });
+  await app.register(guildRoutes,        { prefix: "/api" });
 
   app.get("/health", async () => ({ ok: true }));
 

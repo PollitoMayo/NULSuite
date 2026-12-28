@@ -55,16 +55,3 @@ export const ECONOMY_COMMAND_FILES = new Set([
   "tienda.ts",     "tienda.js",
   "usar.ts",       "usar.js",
 ]);
-
-/** Discord IDs (CSV) authorized to execute moderator-only commands like
- *  /recompensa. Empty set means no one is allowed. */
-export const BOT_ADMIN_IDS = new Set(
-  (process.env.BOT_ADMIN_IDS ?? "")
-    .split(",")
-    .map((id) => id.trim())
-    .filter(Boolean),
-);
-
-export function isBotAdmin(discordId: string): boolean {
-  return BOT_ADMIN_IDS.has(discordId);
-}

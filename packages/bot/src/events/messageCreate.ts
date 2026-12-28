@@ -1,4 +1,9 @@
-import { Events, Message } from "discord.js";
+import { Events, Message, MessageFlags } from "discord.js";
+import { DICE_FEATURE, buildWrongChannelContainer, getCommandChannels } from "../services/commandChannels.js";
+import { T } from "../texts.js";
+
+/** Cuánto dura el aviso de "canal equivocado" de las tiradas antes de borrarse. */
+const DICE_WARNING_TTL_MS = 5_000;
 
 /**
  * Rollem-style dice + calculator listener. The message MUST start with a
@@ -272,6 +277,33 @@ export const event = {
     // reply.
     const firstNonWs = message.content.search(/\S/);
     if (matches[0].start !== firstNonWs) return;
+
+    // Canales asignados desde el panel (B.E.L.L → Eventos). Fuera de ellos
+    // se avisa dónde se puede tirar; los hilos cuentan como su canal padre.
+    const allowed = await getCommandChannels(message.guildId, DICE_FEATURE).catch((err) => {
+      console.error("[Dice] Channel lookup failed:", err);
+      return [] as string[];
+    });
+    if (allowed.length) {
+      const parentId = message.channel.isThread() ? message.channel.parentId : null;
+      if (!allowed.includes(message.channelId) && !(parentId && allowed.includes(parentId))) {
+        // Un mensaje normal no admite respuestas efímeras: se avisa en el
+        // canal y el aviso se borra solo a los pocos segundos.
+        const warning = await message.reply({
+          flags:           MessageFlags.IsComponentsV2,
+          components:      [buildWrongChannelContainer(
+            T.commands.wrongChannelDice(allowed),
+            T.commands.selfDestruct(`<t:${Math.ceil((Date.now() + DICE_WARNING_TTL_MS) / 1000)}:R>`),
+          )],
+          allowedMentions: { parse: [], repliedUser: false },
+        }).catch((err) => {
+          console.error("[Dice] Failed to reply:", err);
+          return null;
+        });
+        if (warning) setTimeout(() => void warning.delete().catch(() => null), DICE_WARNING_TTL_MS);
+        return;
+      }
+    }
 
     const content = extractContent(message.content, matches);
     const rollLines = matches.map((m) => formatUnit(m.unit)).join("\n");

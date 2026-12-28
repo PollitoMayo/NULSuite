@@ -3,6 +3,8 @@ import {
   ChatInputCommandInteraction,
   ContainerBuilder,
   MessageFlags,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
   SlashCommandBuilder,
   TextDisplayBuilder,
 } from "discord.js";
@@ -13,15 +15,20 @@ import { COLOR_ERROR, COLOR_PRIMARY } from "../theme.js";
 
 const DEFAULT_ITEM_EMOJI = "📦";
 
-/** Shared V2 container for "Usaste 1 …" replies — same visual treatment
- *  (blue accent stripe) whether triggered from `/usar` or from an inventory
- *  button, matching the style of `/chambear`, `/crimen`, etc. */
+/** Comprobante V2 de uso (barra primaria): título + subtítulo, item usado y
+ *  pie con lo que queda. Se comparte entre `/usar` y el botón de `/inventario`.
+ *  Siempre se usa de a una unidad. */
 export function buildUsedContainer(emoji: string, name: string, remaining: number): ContainerBuilder {
+  const U = T.economy.usar;
+  const divider = () =>
+    new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small);
   return new ContainerBuilder()
     .setAccentColor(COLOR_PRIMARY)
-    .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(T.economy.usar.used(emoji, name, remaining)),
-    );
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(U.receiptTitle))
+    .addSeparatorComponents(divider())
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(U.used(emoji, name, 1)))
+    .addSeparatorComponents(divider())
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(U.remaining(name, remaining)));
 }
 
 /** V2 container con la barra `COLOR_ERROR` para fallos/errores efímeros a lo

@@ -10,8 +10,6 @@ import { T } from "../texts.js";
 import { buildBoughtContainer, buildInsufficientContainer } from "./tienda.js";
 import { buildErrorContainer } from "./usar.js";
 
-const DEFAULT_ITEM_EMOJI = "📦";
-
 export const topLevelCommand: TopLevelCommand = {
   data: new SlashCommandBuilder()
     .setName("comprar")
@@ -80,7 +78,7 @@ export const topLevelCommand: TopLevelCommand = {
 
     await interaction.reply({
       flags:      MessageFlags.IsComponentsV2,
-      components: [buildBoughtContainer(result.item.emoji || DEFAULT_ITEM_EMOJI, result.item.name, result.bought)],
+      components: [buildBoughtContainer(result.item, result.bought)],
     });
   },
 };

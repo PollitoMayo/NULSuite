@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   users,
+  guildMembers,
   items,
   inventory,
   economyCommands,
@@ -11,6 +12,7 @@ import {
   rewards,
   rewardItems,
   type ApiResponse,
+  type EconomyAdminsRequest,
   type EconomyCommandBundleDto,
   type EconomyCommandConfigRequest,
   type EconomyCommandKind,
@@ -119,6 +121,44 @@ export default async function economyRoutes(app: FastifyInstance) {
     const result = await db.delete(users).where(eq(users.id, id)).returning({ id: users.id });
     if (!result.length) return reply.code(404).send({ success: false, error: "Usuario no encontrado" });
     return reply.send({ success: true } satisfies ApiResponse<void>);
+  });
+
+  // ──────── ADMINS ────────
+
+  /** Reemplaza la lista de admins del bot en un guild por Discord ID. Si un
+   *  miembro aún no tiene fila en `users`, se crea con los datos que el bot
+   *  sincronizó en `guild_members`. El resto deja de ser admin. */
+  app.put("/economy/admins", auth, async (req, reply) => {
+    const body = req.body as EconomyAdminsRequest;
+    if (!body.guildId || !Array.isArray(body.discordIds)) {
+      return reply.code(400).send({ success: false, error: "guildId y discordIds son obligatorios" });
+    }
+    const ids = body.discordIds.filter((id): id is string => typeof id === "string" && !!id);
+    const known = ids.length
+      ? await db
+          .select({ discordId: guildMembers.discordId, username: guildMembers.username })
+          .from(guildMembers)
+          .where(and(eq(guildMembers.guildId, body.guildId), inArray(guildMembers.discordId, ids)))
+      : [];
+    const usernameOf = new Map(known.map((m) => [m.discordId, m.username]));
+
+    await db.transaction(async (tx) => {
+      await tx
+        .update(users)
+        .set({ isAdmin: false, updatedAt: sql`now()` })
+        .where(and(eq(users.guildId, body.guildId), eq(users.isAdmin, true)));
+      for (const discordId of ids) {
+        await tx
+          .insert(users)
+          .values({ guildId: body.guildId, discordId, username: usernameOf.get(discordId) ?? discordId, isAdmin: true })
+          .onConflictDoUpdate({
+            target: [users.guildId, users.discordId],
+            set:    { isAdmin: true, updatedAt: sql`now()` },
+          });
+      }
+    });
+    const rows = await db.select().from(users).where(eq(users.guildId, body.guildId)).orderBy(asc(users.username));
+    return reply.send({ success: true, data: rows } satisfies ApiResponse<typeof rows>);
   });
 
   // ──────── ITEMS ────────
