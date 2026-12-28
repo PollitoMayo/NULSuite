@@ -1,7 +1,8 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useApi, request } from "../hooks/useApi.js";
 import { useGuildId } from "../hooks/useGuildId.js";
-import type { EconomyUserDto, EconomyUserCreateRequest, EconomyUserUpdateRequest } from "@nul/shared";
+import type { EconomyUserDto, EconomyUserCreateRequest, EconomyUserUpdateRequest, GuildMemberDto } from "@nul/shared";
+import MemberAvatar from "../components/MemberAvatar.js";
 
 /** Public alias so legacy callers (App.tsx view types) can still import it. */
 export type User = EconomyUserDto;
@@ -25,8 +26,24 @@ export default function Users({ onCharacters, onInventory, onHistory }: Props) {
   const [showAdd,   setShowAdd]   = useState(false);
   const [editing,   setEditing]   = useState<EconomyUserDto | null>(null);
   const [adjusting, setAdjusting] = useState<EconomyUserDto | null>(null);
+  /** Miembros del guild sincronizados por el bot: dan el avatar de cada
+   *  usuario y la lista para agregar uno nuevo. null mientras carga. */
+  const [members,   setMembers]   = useState<GuildMemberDto[] | null>(null);
 
   useEffect(() => { if (guildId) refresh(); }, [guildId]);
+  useEffect(() => {
+    setMembers(null);
+    if (!guildId) return;
+    let cancelled = false;
+    request<GuildMemberDto[]>(`/guild-members?guildId=${encodeURIComponent(guildId)}`)
+      .then((r) => !cancelled && setMembers(r.success && r.data ? r.data : []))
+      .catch(() => !cancelled && setMembers([]));
+    return () => { cancelled = true; };
+  }, [guildId]);
+  const avatarOf = useMemo(
+    () => new Map((members ?? []).map((m) => [m.discordId, m.avatarUrl])),
+    [members],
+  );
   function refresh() { call(`/economy/users?guildId=${encodeURIComponent(guildId)}`); }
 
   async function toggleActive(u: EconomyUserDto) {
@@ -96,7 +113,9 @@ export default function Users({ onCharacters, onInventory, onHistory }: Props) {
                   onClick={() => onCharacters(user)}
                 >
                   <div className="user-card-header">
-                    <div className="avatar" style={{ background: color }}>{initials}</div>
+                    {avatarOf.get(user.discordId)
+                      ? <img className="avatar" src={avatarOf.get(user.discordId)!} alt="" style={{ objectFit: "cover" }} />
+                      : <div className="avatar" style={{ background: color }}>{initials}</div>}
                     <div className="card-body">
                       <p className="card-name">
                         @{user.username}
@@ -122,17 +141,21 @@ export default function Users({ onCharacters, onInventory, onHistory }: Props) {
         )}
       </div>
 
-      {showAdd   && <UserModal mode="create" guildId={guildId} onClose={() => setShowAdd(false)} onSaved={() => { setShowAdd(false); refresh(); }} />}
+      {showAdd   && <UserModal mode="create" guildId={guildId} registered={users} members={members} onClose={() => setShowAdd(false)} onSaved={() => { setShowAdd(false); refresh(); }} />}
       {editing   && <UserModal mode="edit"   initial={editing} guildId={guildId} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); refresh(); }} />}
       {adjusting && <AdjustMoneyModal user={adjusting} onClose={() => setAdjusting(null)} onSaved={() => { setAdjusting(null); refresh(); }} />}
     </div>
   );
 }
 
-function UserModal({ mode, initial, guildId, onClose, onSaved }: {
+function UserModal({ mode, initial, guildId, registered = [], members = [], onClose, onSaved }: {
   mode:    "create" | "edit";
   initial?: EconomyUserDto;
   guildId:  string;
+  /** Usuarios ya registrados, para no ofrecerlos en la lista de miembros. */
+  registered?: EconomyUserDto[];
+  /** Miembros del guild para elegir (solo al crear); null mientras carga. */
+  members?:    GuildMemberDto[] | null;
   onClose:  () => void;
   onSaved:  () => void;
 }) {
@@ -141,9 +164,32 @@ function UserModal({ mode, initial, guildId, onClose, onSaved }: {
   const [money,     setMoney]     = useState(initial?.money     ?? 0);
   const [saving,    setSaving]    = useState(false);
   const [err,       setErr]       = useState<string | null>(null);
+  const [filter,    setFilter]    = useState("");
+  /** Sin miembros sincronizados (o si se pide) se escribe el ID a mano. */
+  const [manual,    setManual]    = useState(false);
+
+  const available = useMemo(() => {
+    const taken = new Set(registered.map((u) => u.discordId));
+    const q = filter.trim().toLowerCase();
+    return (members ?? [])
+      .filter((m) => !taken.has(m.discordId))
+      .filter((m) => !q
+        || m.displayName.toLowerCase().includes(q)
+        || m.username.toLowerCase().includes(q)
+        || m.discordId.includes(q))
+      .sort((a, b) => a.displayName.localeCompare(b.displayName));
+  }, [members, registered, filter]);
+
+  const usePicker = mode === "create" && !manual && (members === null || members.length > 0);
+
+  function pick(m: GuildMemberDto) {
+    setDiscordId(m.discordId);
+    setUsername(m.username);
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (!discordId || !username) { setErr("Elige un miembro del servidor."); return; }
     setSaving(true); setErr(null);
     const res = mode === "create"
       ? await request<EconomyUserDto>("/economy/users", {
@@ -168,6 +214,64 @@ function UserModal({ mode, initial, guildId, onClose, onSaved }: {
         </div>
         <div className="modal-body">
           <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            {usePicker ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <label style={{ margin: 0 }}>Miembro del servidor</label>
+                {members === null ? (
+                  <p className="muted" style={{ fontSize: 13, margin: 0 }}>Cargando miembros…</p>
+                ) : (
+                  <>
+                    <input
+                      value={filter}
+                      onChange={(e) => setFilter(e.target.value)}
+                      placeholder="Buscar por nombre o Discord ID"
+                      autoFocus
+                    />
+                    <div
+                      role="listbox"
+                      aria-label="Miembros del servidor"
+                      style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 280, overflowY: "auto" }}
+                    >
+                      {available.map((m) => {
+                        const on = m.discordId === discordId;
+                        return (
+                          <button
+                            key={m.discordId}
+                            type="button"
+                            role="option"
+                            aria-selected={on}
+                            onClick={() => pick(m)}
+                            style={{
+                              display: "flex", alignItems: "center", gap: 10,
+                              padding: "7px 12px", borderRadius: 8, fontSize: 14, textAlign: "left",
+                              color: "var(--text)",
+                              border: `1px solid ${on ? "var(--primary, #5865F2)" : "var(--border)"}`,
+                              background: on ? "var(--primary-soft, rgba(88,101,242,0.12))" : "transparent",
+                            }}
+                          >
+                            <MemberAvatar p={m} size={28} />
+                            <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+                              <span>{on ? "✓ " : ""}{m.displayName}</span>
+                              {m.displayName !== m.username && (
+                                <span className="muted" style={{ fontSize: 12 }}>@{m.username}</span>
+                              )}
+                            </span>
+                          </button>
+                        );
+                      })}
+                      {available.length === 0 && (
+                        <p className="muted" style={{ fontSize: 13, margin: 0 }}>
+                          {filter.trim() ? "Nadie coincide con la búsqueda." : "Todos los miembros ya están registrados."}
+                        </p>
+                      )}
+                    </div>
+                  </>
+                )}
+                <button type="button" className="ghost" style={{ alignSelf: "flex-start", fontSize: 12, padding: "2px 0" }} onClick={() => { setManual(true); setDiscordId(""); setUsername(""); }}>
+                  ¿No aparece? Escribir el Discord ID a mano
+                </button>
+              </div>
+            ) : (<>
             <div>
               <label>Discord ID</label>
               <input
@@ -195,6 +299,7 @@ function UserModal({ mode, initial, guildId, onClose, onSaved }: {
               </div>
               <p style={s.hint}>El handle de Discord del usuario. Debe coincidir con la columna <code>user</code> del spreadsheet de personajes.</p>
             </div>
+            </>)}
             {mode === "create" && (
               <div>
                 <label>Balance inicial</label>

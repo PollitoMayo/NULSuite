@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { EconomyAdminsRequest, EconomyUserDto, GuildMemberDto } from "@nul/shared";
 import { request } from "../hooks/useApi.js";
 import { useGuildId } from "../hooks/useGuildId.js";
+import MemberAvatar from "./MemberAvatar.js";
 
 const sectionStyle = {
   background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 10,
@@ -11,22 +12,6 @@ const sectionStyle = {
 /** Un miembro del guild (sincronizado por el bot), o un admin guardado que ya
  *  no está en el guild, para poder quitarlo. */
 type Person = GuildMemberDto & { gone?: boolean };
-
-function Avatar({ p, size }: { p: Person; size: number }) {
-  const style = { width: size, height: size, borderRadius: "50%", flexShrink: 0 } as const;
-  if (p.avatarUrl) return <img src={p.avatarUrl} alt="" style={style} />;
-  return (
-    <span
-      aria-hidden
-      style={{
-        ...style, display: "inline-flex", alignItems: "center", justifyContent: "center",
-        background: "var(--surface-hover)", fontSize: size * 0.45, fontWeight: 700,
-      }}
-    >
-      {p.displayName.charAt(0).toUpperCase()}
-    </span>
-  );
-}
 
 /** Elige qué miembros del guild activo pueden usar comandos de moderación
  *  del bot (p. ej. /recompensa). Los miembros los sincroniza el bot en la
@@ -167,7 +152,7 @@ export default function AdminsSection() {
                         background: "var(--primary-soft, rgba(88,101,242,0.12))",
                       }}
                     >
-                      {p && <Avatar p={p} size={20} />}
+                      {p && <MemberAvatar p={p} size={20} />}
                       {nameOf(id)}
                       {!saved.has(id) && <span className="muted" style={{ fontSize: 11 }}>(nuevo)</span>}
                       <button
@@ -220,7 +205,7 @@ export default function AdminsSection() {
                     background: on ? "var(--primary-soft, rgba(88,101,242,0.12))" : "transparent",
                   }}
                 >
-                  <Avatar p={p} size={28} />
+                  <MemberAvatar p={p} size={28} />
                   <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
                     <span>
                       {on ? "✓ " : ""}{p.displayName}
