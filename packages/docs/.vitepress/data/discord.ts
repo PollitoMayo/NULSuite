@@ -84,7 +84,6 @@ export function renderMarkdown(text: string): string {
       if (i % 2 === 1) return `<pre>${chunk}</pre>`;
       if (!chunk) return "";
       return chunk.replace(/\n$/, "").split("\n").map((line) => {
-        if (line.startsWith("# ")) return `<div class="dc-h1">${inline(line.slice(2))}</div>`;
         if (line.startsWith("### ")) return `<div class="dc-h3">${inline(line.slice(4))}</div>`;
         if (line.startsWith("-# ")) return `<div class="dc-sub">${inline(line.slice(3))}</div>`;
         if (line.startsWith("&gt; ")) return `<div class="dc-quote">${inline(line.slice(5))}</div>`;

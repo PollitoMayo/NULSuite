@@ -87,20 +87,19 @@ const board: [string, number][] = [
   [OTHER, 3400], [YOU, 1250], ["Nova", 980], ["Milo", 875], ["Iris", 640], ["Bruno", 510],
   ["Vera", 430], ["Teo", 300], ["Sol", 220], ["Ren", 150], ["Alma", 90], ["Leo", 40],
 ];
-const TOP_TEN = "Te encuentras en el número 2 del ranking, ¡Mañana saldrás en una entrevista exclusiva en NDN, héroe!";
-
-const rankingPage = (page: number, footer = TOP_TEN, extra: Partial<Message> = {}): Message =>
-  reply("ranking", PRIMARY, [
-    text("# 📺 Ranking en Vivo\n-# Según últimas encuestas de NDN."),
-    line,
-    text(board
+const rankingPage = (page: number): Message => ({
+  command: { user: YOU, name: "ranking" },
+  embed: {
+    color: PRIMARY,
+    title: E.ranking.title,
+    description: board
       .map(([name, money], i) => E.ranking.line(i + 1, name, money))
       .slice((page - 1) * 10, page * 10)
-      .join("\n")),
-    { type: "buttons", buttons: nav(`${page} / 2`, page === 1 ? "pagina-2" : undefined, page === 2 ? "pagina-1" : undefined) },
-    line,
-    text(footer),
-  ], extra);
+      .join("\n"),
+    footer: E.ranking.pageFooter(page, 2, 2),
+  },
+  buttons: nav(`${page} / 2`, page === 1 ? "pagina-2" : undefined, page === 2 ? "pagina-1" : undefined),
+});
 
 // ---------------- Batalla ----------------
 
@@ -218,11 +217,6 @@ export const previews: Record<string, Scene[]> = {
   ranking: [
     { id: "pagina-1", label: "Página 1", caption: "Pulsa ▶️ para ver la página siguiente.", messages: [rankingPage(1)] },
     { id: "pagina-2", label: "Página 2", caption: "Pulsa ◀️ para volver.", messages: [rankingPage(2)] },
-    {
-      id: "fuera", label: "Fuera del top 10",
-      caption: "Desde el puesto 11, el final muestra la página y tu lugar.",
-      messages: [rankingPage(1, E.ranking.pageFooter(1, 2, 11), { command: { user: "Alma", name: "ranking" } })],
-    },
   ],
 
   tienda: [

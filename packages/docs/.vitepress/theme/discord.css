@@ -34,7 +34,6 @@
 .dc-tag { padding: 1px 5px; border-radius: 4px; background: #5865f2; color: #fff; font-size: 10px; font-weight: 600; }
 
 .dc-text { overflow-wrap: anywhere; }
-.dc-text .dc-h1 { font-size: 22px; font-weight: 700; line-height: 1.3; color: #f2f3f5; }
 .dc-text .dc-h3 { font-size: 17px; font-weight: 700; color: #f2f3f5; margin-bottom: 2px; }
 .dc-text .dc-sub { font-size: 13px; color: #a3a6ad; }
 .dc-text .dc-quote { padding-left: 12px; border-left: 4px solid #4e5058; border-radius: 2px; }
