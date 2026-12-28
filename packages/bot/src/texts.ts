@@ -378,10 +378,10 @@ export const T = {
         `${rank}. ${username} • 🪙 ${money.toLocaleString("es-CL")}`,
       pageFooter:   (page: number, totalPages: number, viewerRank: number | null) => {
         const base = `Página ${page}/${totalPages}`;
-        return viewerRank === null ? base : `${base}  •  Tu lugar: #${viewerRank}`;
+        return viewerRank === null ? base : `${base}  •  Tu lugar: **#${viewerRank}**`;
       },
       topMessage:   (rank: number) =>
-        `Te encuentras en el número ${rank} del ranking, ¡Mañana saldrás en una entrevista exclusiva en NDN, héroe!`,
+        `Te encuentras en el número **${rank}** del ranking, ¡Mañana saldrás en una entrevista exclusiva en NDN, héroe!`,
       invalidPage:  "Página inválida.",
       noMoreUsers:  "Ya no hay usuarios con monedas.",
       emptyGuild:   "Aún no hay nadie con monedas en este servidor.",
