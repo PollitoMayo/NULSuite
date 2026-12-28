@@ -379,10 +379,6 @@ export const T = {
         const entry = `${username} • 🪙 ${money.toLocaleString("es-CL")}`;
         return `${rank}. ${isViewer ? `**${entry}**` : entry}`;
       },
-      pageFooter:   (page: number, totalPages: number, viewerRank: number | null) => {
-        const base = `Página ${page}/${totalPages}`;
-        return viewerRank === null ? base : `${base}  •  Tu lugar: #${viewerRank}`;
-      },
       topMessage:   (rank: number) =>
         `Te encuentras en el número ${rank} del ranking, ¡Mañana saldrás en una entrevista exclusiva en NDN, héroe!`,
       invalidPage:  "Página inválida.",

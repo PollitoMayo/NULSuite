@@ -87,7 +87,7 @@ const board: [string, number][] = [
   [OTHER, 3400], [YOU, 1250], ["Nova", 980], ["Milo", 875], ["Iris", 640], ["Bruno", 510],
   ["Vera", 430], ["Teo", 300], ["Sol", 220], ["Ren", 150], ["Alma", 90], ["Leo", 40],
 ];
-const rankingPage = (page: number, footer: string = E.ranking.topMessage(2), extra: Partial<Message> = {}): Message =>
+const rankingPage = (page: number, footer: string | null = E.ranking.topMessage(2), extra: Partial<Message> = {}): Message =>
   reply("ranking", PRIMARY, [
     text(E.ranking.header),
     line,
@@ -96,8 +96,7 @@ const rankingPage = (page: number, footer: string = E.ranking.topMessage(2), ext
       .slice((page - 1) * 10, page * 10)
       .join("\n")),
     { type: "buttons", buttons: nav(`${page} / 2`, page === 1 ? "pagina-2" : undefined, page === 2 ? "pagina-1" : undefined) },
-    line,
-    text(footer),
+    ...(footer === null ? [] : [line, text(footer)]),
   ], extra);
 
 // ---------------- Batalla ----------------
@@ -218,8 +217,8 @@ export const previews: Record<string, Scene[]> = {
     { id: "pagina-2", label: "Página 2", caption: "Pulsa ◀️ para volver.", messages: [rankingPage(2)] },
     {
       id: "fuera", label: "Fuera del top 10",
-      caption: "Desde el puesto 11, el final muestra la página y tu lugar.",
-      messages: [rankingPage(1, E.ranking.pageFooter(1, 2, 11), { command: { user: "Alma", name: "ranking" } })],
+      caption: "Desde el puesto 11, el mensaje termina en los botones.",
+      messages: [rankingPage(1, null, { command: { user: "Alma", name: "ranking" } })],
     },
   ],
 

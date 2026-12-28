@@ -20,7 +20,8 @@ import { buildErrorContainer } from "./usar.js";
 export const RANKING_BUTTON_PREFIX = "rank:";
 
 const PAGE_SIZE = 10;
-/** Viewers ranked at or above this position get the NDN interview message. */
+/** Viewers ranked at or above this position get the NDN interview message;
+ *  everyone else gets no closing text. */
 const TOP_RANK_LIMIT = 10;
 
 /** Escapes Discord markdown so usernames with `_`, `*`, `~`, etc. render literally. */
@@ -50,22 +51,26 @@ async function renderPage(
     return T.economy.ranking.line(absRank, escapeMd(u.username), u.money, u.discordId === viewerDiscordId);
   });
 
-  const footer = viewerRank !== null && viewerRank <= TOP_RANK_LIMIT
-    ? T.economy.ranking.topMessage(viewerRank)
-    : T.economy.ranking.pageFooter(clamped, totalPages, viewerRank);
-
-  return new ContainerBuilder()
+  const container = new ContainerBuilder()
     .setAccentColor(COLOR_PRIMARY)
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(T.economy.ranking.header))
     .addSeparatorComponents(
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
     )
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join("\n")))
-    .addActionRowComponents(buildNavRow(clamped, totalPages))
-    .addSeparatorComponents(
-      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
-    )
-    .addTextDisplayComponents(new TextDisplayBuilder().setContent(footer));
+    .addActionRowComponents(buildNavRow(clamped, totalPages));
+
+  if (viewerRank !== null && viewerRank <= TOP_RANK_LIMIT) {
+    container
+      .addSeparatorComponents(
+        new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+      )
+      .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(T.economy.ranking.topMessage(viewerRank)),
+      );
+  }
+
+  return container;
 }
 
 function buildNavRow(current: number, totalPages: number): ActionRowBuilder<ButtonBuilder> {

@@ -13,5 +13,6 @@ Escribe `/ranking` y cambia de página con los botones.
 ## Detalles
 
 - Muestra 10 usuarios por página.
-- Si estás entre los 10 primeros, el mensaje lo anuncia con tu posición. Si no, muestra la página y tu lugar.
+- Tu fila aparece en negrita para que la encuentres fácilmente.
+- Si estás entre los 10 primeros, el final del mensaje lo anuncia con tu posición. Si no, no aparece ningún texto al final.
 - Cualquiera puede pasar de página, y el mensaje cambia para todos.
