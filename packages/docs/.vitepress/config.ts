@@ -3,15 +3,14 @@ import { groups } from "./data/commands";
 
 export default defineConfig({
   lang: "es",
-  title: "NUL",
-  description: "Qué hace cada comando del bot de NUL y cómo se ve en Discord",
+  title: "B.E.L.L.",
+  description: "Habla con B.E.L.L., la asistente digital de NUL, y aprende a usar sus comandos",
   cleanUrls: true,
   appearance: "dark",
   srcExclude: ["README.md"],
-  head: [["link", { rel: "icon", type: "image/png", href: "/nul.png" }]],
+  head: [["link", { rel: "icon", type: "image/png", href: "/bell.png" }]],
   themeConfig: {
-    logo: "/nul.png",
-    nav: [{ text: "Comandos", link: "/comandos/info", activeMatch: "/comandos/" }],
+    logo: "/bell.png",
     sidebar: groups.map((g) => ({
       text: g.name,
       items: [

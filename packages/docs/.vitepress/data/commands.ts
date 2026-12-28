@@ -1,5 +1,5 @@
 /**
- * Ficha de cada comando: alimenta el menú lateral, la portada y el encabezado
+ * Ficha de cada comando: alimenta el menú lateral y el encabezado
  * de cada página. Las descripciones y opciones salen de `packages/bot`, así
  * que si cambian en el bot cambian aquí al volver a compilar.
  */
@@ -28,7 +28,7 @@ export type CommandGroup = { name: string; commands: CommandInfo[] };
 
 const E = T.economy;
 
-/** Categorías de la portada y del menú lateral. */
+/** Categorías del menú lateral. */
 export const groups: CommandGroup[] = [
   {
     name: "B.E.L.L.",
@@ -77,7 +77,7 @@ export const groups: CommandGroup[] = [
   },
 ];
 
-/** Tienen página, pero no aparecen en la portada ni en el menú lateral. */
+/** Tienen página, pero no aparecen en el menú lateral. */
 const unlisted: CommandInfo[] = [
   { slug: "batalla", title: "/batalla", emoji: "⚔️", description: T.commands.batalla.description, seenBy: "Todo el canal", who: "Todos" },
   { slug: "finalizar-batalla", title: T.commands.battleEnd.name, emoji: "🛑", description: "Cierra una batalla en curso desde el menú del mensaje", seenBy: "Todo el canal", who: "Todos" },

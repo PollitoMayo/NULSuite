@@ -17,11 +17,11 @@ const emit = defineEmits<{ go: [to: string] }>();
     </div>
 
     <div v-if="message.user" class="dc-avatar" aria-hidden="true">{{ message.user[0] }}</div>
-    <img v-else class="dc-avatar" :src="withBase('/nul.png')" alt="">
+    <img v-else class="dc-avatar" :src="withBase('/bell.png')" alt="">
 
     <div class="dc-body">
       <div class="dc-author">
-        <b>{{ message.user ?? "NUL" }}</b>
+        <b>{{ message.user ?? "B.E.L.L." }}</b>
         <span v-if="!message.user" class="dc-tag">APP</span>
       </div>
 

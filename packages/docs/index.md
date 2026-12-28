@@ -1,6 +1,6 @@
 ---
 layout: page
-title: Comandos
+title: Habla con B.E.L.L.
 ---
 
-<HomePage />
+<BellChat />
