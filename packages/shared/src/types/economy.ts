@@ -33,6 +33,9 @@ export interface EconomyUserCreateRequest {
   discordId: string;
   username:  string;
   money?:    number;
+  /** Inventario inicial (p. ej. importado de UnbelievaBoat desde el panel). Si un item se
+   *  repite, las cantidades se suman. */
+  items?:    { itemId: string; quantity: number }[];
 }
 
 export interface EconomyUserUpdateRequest {

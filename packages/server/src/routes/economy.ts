@@ -85,15 +85,41 @@ export default async function economyRoutes(app: FastifyInstance) {
       .where(and(eq(users.guildId, body.guildId), eq(users.discordId, body.discordId)))
       .limit(1);
     if (existing.length) return reply.code(409).send({ success: false, error: "Ya existe un usuario con ese Discord ID en el servidor" });
-    const [row] = await db
-      .insert(users)
-      .values({
-        guildId:   body.guildId,
-        discordId: body.discordId,
-        username:  body.username,
-        money:     body.money ?? 0,
-      })
-      .returning();
+
+    // Inventario inicial: suma cantidades repetidas y descarta las no positivas.
+    const qtyByItem = new Map<string, number>();
+    for (const it of Array.isArray(body.items) ? body.items : []) {
+      const qty = Math.floor(Number(it?.quantity));
+      if (typeof it?.itemId !== "string" || !it.itemId || !(qty > 0)) continue;
+      qtyByItem.set(it.itemId, (qtyByItem.get(it.itemId) ?? 0) + qty);
+    }
+    if (qtyByItem.size) {
+      const found = await db
+        .select({ id: items.id })
+        .from(items)
+        .where(and(eq(items.guildId, body.guildId), inArray(items.id, [...qtyByItem.keys()])));
+      if (found.length !== qtyByItem.size) {
+        return reply.code(400).send({ success: false, error: "Algún item del inventario no existe en este servidor" });
+      }
+    }
+
+    const row = await db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(users)
+        .values({
+          guildId:   body.guildId,
+          discordId: body.discordId,
+          username:  body.username,
+          money:     Math.max(0, Math.floor(body.money ?? 0)),
+        })
+        .returning();
+      if (qtyByItem.size) {
+        await tx.insert(inventory).values(
+          [...qtyByItem].map(([itemId, quantity]) => ({ userId: created.id, itemId, quantity })),
+        );
+      }
+      return created;
+    });
     return reply.code(201).send({ success: true, data: row } satisfies ApiResponse<typeof row>);
   });
 

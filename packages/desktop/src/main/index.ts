@@ -5,6 +5,7 @@ import { is } from "@electron-toolkit/utils";
 import { autoUpdater } from "electron-updater";
 import * as sentry from "@sentry/electron/main";
 import log from "electron-log/main";
+import { registerUnbelievaBoatIpc } from "./unbelievaboat";
 
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
@@ -135,6 +136,7 @@ app.whenReady().then(() => {
     app.dock.setIcon(iconPng);
   }
   setupAutoUpdater();
+  registerUnbelievaBoatIpc();
   createWindow(iconPng);
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow(iconPng);

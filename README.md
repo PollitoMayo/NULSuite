@@ -195,6 +195,8 @@ docker compose up -d
 
 El desktop se distribuye aparte (empaquetado con `electron-builder`, ver `pnpm --filter @nul/desktop package`) y tiene auto-update vía `electron-updater`.
 
+**UnbelievaBoat (opcional):** para importar dinero e items al agregar un usuario, cada admin pega un token en **Ajustes → UnbelievaBoat** de la app de escritorio (se guarda cifrado en ese computador, no va en el build). El token se crea en <https://unbelievaboat.com/applications> y la aplicación tiene que estar autorizada en cada servidor de Discord.
+
 ---
 
 ## Observabilidad

@@ -3,6 +3,7 @@ import { useApi, request } from "../hooks/useApi.js";
 import { useGuildId } from "../hooks/useGuildId.js";
 import type { EconomyUserDto, EconomyUserCreateRequest, EconomyUserUpdateRequest, GuildMemberDto } from "@nul/shared";
 import MemberAvatar from "../components/MemberAvatar.js";
+import UnbelievaBoatImport, { type UnbelievaBoatImportValue } from "../components/UnbelievaBoatImport.js";
 
 /** Public alias so legacy callers (App.tsx view types) can still import it. */
 export type User = EconomyUserDto;
@@ -167,6 +168,12 @@ function UserModal({ mode, initial, guildId, registered = [], members = [], onCl
   const [filter,    setFilter]    = useState("");
   /** Sin miembros sincronizados (o si se pide) se escribe el ID a mano. */
   const [manual,    setManual]    = useState(false);
+  /** Dinero e items a importar desde UnbelievaBoat; null = nada. */
+  const [ubImport,  setUbImport]  = useState<UnbelievaBoatImportValue | null>(null);
+  const ubTotal = ubImport?.total ?? null;
+
+  // El balance inicial toma el total de UnbelievaBoat; sigue siendo editable.
+  useEffect(() => { if (mode === "create") setMoney(ubTotal ?? 0); }, [mode, ubTotal]);
 
   const available = useMemo(() => {
     const taken = new Set(registered.map((u) => u.discordId));
@@ -194,7 +201,7 @@ function UserModal({ mode, initial, guildId, registered = [], members = [], onCl
     const res = mode === "create"
       ? await request<EconomyUserDto>("/economy/users", {
           method: "POST",
-          body:   JSON.stringify({ guildId, discordId, username, money } satisfies EconomyUserCreateRequest),
+          body:   JSON.stringify({ guildId, discordId, username, money, items: ubImport?.items } satisfies EconomyUserCreateRequest),
         })
       : await request<EconomyUserDto>(`/economy/users/${initial!.id}`, {
           method: "PATCH",
@@ -300,6 +307,9 @@ function UserModal({ mode, initial, guildId, registered = [], members = [], onCl
               <p style={s.hint}>El handle de Discord del usuario. Debe coincidir con la columna <code>user</code> del spreadsheet de personajes.</p>
             </div>
             </>)}
+            {mode === "create" && (
+              <UnbelievaBoatImport guildId={guildId} discordId={discordId} onChange={setUbImport} />
+            )}
             {mode === "create" && (
               <div>
                 <label>Balance inicial</label>

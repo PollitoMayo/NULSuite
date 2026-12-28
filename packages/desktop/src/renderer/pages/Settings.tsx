@@ -2,6 +2,7 @@ import { FormEvent, useState } from "react";
 import { DEV_GUILD_ID, getGuildId, isGuildAllowed, setGuildId, useGuildId } from "../hooks/useGuildId.js";
 import AdminsSection from "../components/AdminsSection.js";
 import AppearanceSection from "../components/AppearanceSection.js";
+import UnbelievaBoatSection from "../components/UnbelievaBoatSection.js";
 
 const ALL_PRESETS = [
   { id: DEV_GUILD_ID,          label: "B.E.L.L ( DEV )" },
@@ -89,6 +90,8 @@ export default function Settings() {
         <AppearanceSection />
 
         <AdminsSection />
+
+        <UnbelievaBoatSection />
 
         <form
           onSubmit={save}
