@@ -16,7 +16,7 @@ export class ExtendedClient extends Client {
       // Required so MessageUpdate/MessageDelete fire for messages not in
       // the local cache (every historical message qualifies).
       // GuildMember: para que GuildMemberRemove llegue aunque el miembro no
-      // esté en caché (lo usa el evento "despedida").
+      // esté en caché (lo usan "despedida", "expulsion" y "baneo").
       partials: [Partials.Message, Partials.Channel, Partials.GuildMember],
     });
   }

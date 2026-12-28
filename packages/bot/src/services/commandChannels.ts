@@ -26,12 +26,16 @@ const COMMAND_CHANNEL_TYPES = new Set<ChannelType>([
  *  listan en el panel junto a los comandos para poder asignarles canales. */
 export const DICE_FEATURE     = "dados";
 export const FAREWELL_FEATURE = "despedida";
+export const KICK_FEATURE     = "expulsion";
+export const BAN_FEATURE      = "baneo";
 /** kind "message": se detecta en el chat; sus canales limitan dónde funciona
  *  (sin canales = en todos). kind "announce": el bot publica algo por su
  *  cuenta; sus canales son dónde lo publica (sin canales = desactivado). */
 const MESSAGE_FEATURES = [
   { name: DICE_FEATURE,     description: "Tira dados o calcula escribiendo en el chat, sin comando", kind: "message" },
   { name: FAREWELL_FEATURE, description: "Avisa cuando alguien se va del servidor",                  kind: "announce" },
+  { name: KICK_FEATURE,     description: "Avisa cuando alguien es expulsado del servidor",           kind: "announce" },
+  { name: BAN_FEATURE,      description: "Avisa cuando alguien es baneado del servidor",             kind: "announce" },
 ];
 
 /** Escribe en `bot_commands` los comandos slash cargados (y las funciones de

@@ -284,6 +284,12 @@ export const T = {
     /** Anuncio cuando alguien se va del servidor (evento "despedida"). */
     farewell: (name: string) =>
       `# Héroe caído 🌙\nLa ciudad llora a los que parten, y **${name}** nos ha dejado 🪦`,
+    /** Anuncio cuando expulsan a alguien del servidor (evento "expulsion"). */
+    kick: (name: string) =>
+      `# Héroe desterrado 🚪\nLas puertas de la ciudad se cierran tras **${name}**, te irá mejor en el bote ⚔️`,
+    /** Anuncio cuando banean a alguien del servidor (evento "baneo"). */
+    ban: (name: string) =>
+      `# Héroe proscrito ⛓️\n**${name}** ha sido vetado de la ciudad, y su nombre no volverá a cruzar sus muros 🔨`,
   },
   commands: {
     /** El comando está restringido a otro canal desde el panel. */

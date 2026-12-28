@@ -412,6 +412,24 @@ export const previews: Record<string, Scene[]> = {
     },
   ],
 
+  expulsion: [
+    {
+      id: "aviso", label: "Alguien es expulsado",
+      caption: "Cuando un moderador expulsa a un miembro, el bot lo anuncia en los canales elegidos en el panel.",
+      channel: "general",
+      messages: [{ container: { color: SECONDARY, blocks: [text(T.events.kick(OTHER))] } }],
+    },
+  ],
+
+  baneo: [
+    {
+      id: "aviso", label: "Alguien es baneado",
+      caption: "Cuando un moderador banea a un miembro, el bot lo anuncia en los canales elegidos en el panel.",
+      channel: "general",
+      messages: [{ container: { color: SECONDARY, blocks: [text(T.events.ban(OTHER))] } }],
+    },
+  ],
+
   dados: [
     {
       id: "simple", label: "Una tirada",

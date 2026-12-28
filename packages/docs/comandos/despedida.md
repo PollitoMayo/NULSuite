@@ -18,3 +18,4 @@ En la app de escritorio, entra a **B.E.L.L → Eventos** y, en **despedida**, us
 - Usa el apodo que la persona tenía en el servidor; si no tenía, su nombre de Discord.
 - No menciona a nadie, así que no envía notificaciones.
 - Los bots que salen del servidor no se anuncian.
+- Si a la persona la expulsan o la banean, no se anuncia como despedida, sino con [Expulsión](/comandos/expulsion) o [Baneo](/comandos/baneo).

@@ -67,6 +67,8 @@ export const groups: CommandGroup[] = [
     commands: [
       { slug: "dados", title: "Tirar dados", emoji: "🎲", description: "Tira dados o calcula escribiendo en el chat, sin comando", seenBy: "Todo el canal", who: "Todos" },
       { slug: "despedida", title: "Despedida", emoji: "🪦", description: "Avisa cuando alguien se va del servidor", seenBy: "Los canales elegidos", who: "Automático" },
+      { slug: "expulsion", title: "Expulsión", emoji: "🚪", description: "Avisa cuando alguien es expulsado del servidor", seenBy: "Los canales elegidos", who: "Automático" },
+      { slug: "baneo", title: "Baneo", emoji: "🔨", description: "Avisa cuando alguien es baneado del servidor", seenBy: "Los canales elegidos", who: "Automático" },
     ],
   },
   {
