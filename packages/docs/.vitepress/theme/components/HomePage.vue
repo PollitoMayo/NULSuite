@@ -9,9 +9,9 @@ import Preview from "./Preview.vue";
     <header class="home-hero">
       <div>
         <h1>Comandos de NUL</h1>
-        <p>Qué hace cada comando del bot y cómo se ve en Discord. Las vistas previas funcionan: pulsa sus botones.</p>
+        <p>Qué hace cada comando del bot y cómo se ve en Discord.</p>
       </div>
-      <Preview name="tienda" />
+      <Preview name="info" />
     </header>
 
     <section v-for="g in groups" :key="g.name" class="home-group">

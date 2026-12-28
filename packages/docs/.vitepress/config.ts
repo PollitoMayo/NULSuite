@@ -11,14 +11,14 @@ export default defineConfig({
   head: [["link", { rel: "icon", type: "image/png", href: "/nul.png" }]],
   themeConfig: {
     logo: "/nul.png",
-    nav: [{ text: "Comandos", link: "/comandos/chambear", activeMatch: "/comandos/" }],
-    sidebar: [
-      ...groups.map((g) => ({
-        text: g.name,
-        items: g.commands.map((c) => ({ text: `${c.emoji} ${c.title}`, link: `/comandos/${c.slug}` })),
-      })),
-      { text: "Ayuda", items: [{ text: "Si un comando no aparece", link: "/activar" }] },
-    ],
+    nav: [{ text: "Comandos", link: "/comandos/info", activeMatch: "/comandos/" }],
+    sidebar: groups.map((g) => ({
+      text: g.name,
+      items: [
+        ...g.commands.map((c) => ({ text: `${c.emoji} ${c.title}`, link: `/comandos/${c.slug}` })),
+        ...(g.name === "Moderación" ? [{ text: "🔧 Si un comando no aparece", link: "/activar" }] : []),
+      ],
+    })),
     editLink: {
       pattern: "https://github.com/PollitoMayo/NULSuite/edit/main/packages/docs/:path",
       text: "Editar esta página en GitHub",
