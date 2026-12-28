@@ -1,0 +1,16 @@
+{
+  "name": "@nul/docs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev --port 5174",
+    "build": "vitepress build",
+    "preview": "vitepress preview --port 5174"
+  },
+  "devDependencies": {
+    "@fontsource-variable/unbounded": "^5.2.8",
+    "vitepress": "^1.6.4",
+    "vue": "^3.5.48"
+  }
+}

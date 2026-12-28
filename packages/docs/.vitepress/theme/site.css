@@ -1,0 +1,56 @@
+:root {
+  --vp-c-brand-1: #702963;
+  --vp-c-brand-2: #8a3a7b;
+  --vp-c-brand-3: #702963;
+  --vp-c-brand-soft: rgba(112, 41, 99, 0.12);
+}
+
+.dark {
+  --vp-c-bg: #120f1d;
+  --vp-c-bg-alt: #0d0b16;
+  --vp-c-bg-elv: #1b1729;
+  --vp-c-bg-soft: #1b1729;
+  --vp-c-divider: #2c2640;
+  --vp-c-gutter: #0d0b16;
+  --vp-c-brand-1: #d99bcd;
+  --vp-c-brand-2: #e8b8df;
+  --vp-c-brand-3: #8a3a7b;
+  --vp-c-brand-soft: rgba(217, 155, 205, 0.14);
+}
+
+.vp-doc h1,
+.home h1,
+.VPNavBarTitle .title {
+  font-family: "Unbounded Variable", var(--vp-font-family-base);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.vp-doc h1 { font-size: 28px; line-height: 1.3; }
+
+
+.vp-doc .cmd-facts { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 20px 0 28px; }
+.vp-doc .cmd-facts dt { font-size: 13px; font-weight: 400; color: var(--vp-c-text-2); }
+.vp-doc .cmd-facts dd { margin: 0; font-weight: 600; }
+
+/* Portada */
+.home { max-width: 1152px; margin: 0 auto; padding: 56px 24px 96px; }
+.home-hero { display: grid; gap: 32px; align-items: center; margin-bottom: 64px; }
+.home-hero > * { min-width: 0; }
+.home h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.15; text-wrap: balance; }
+.home-hero p { margin-top: 20px; max-width: 42ch; font-size: 18px; line-height: 1.6; color: var(--vp-c-text-2); }
+.home-group { margin-top: 40px; }
+.home-group h2 { font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+.home-group ul { display: grid; column-gap: 40px; }
+.home-group a { display: flex; gap: 16px; align-items: center; padding: 14px 0; border-top: 1px solid var(--vp-c-divider); }
+.home-group a:hover b { color: var(--vp-c-brand-1); }
+.home-emoji { font-size: 24px; width: 32px; text-align: center; }
+.home-group b { display: block; font-weight: 600; transition: color 0.15s; }
+.home-group small { font-size: 14px; color: var(--vp-c-text-2); }
+
+@media (min-width: 720px) {
+  .home-group ul { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 960px) {
+  .home-hero { grid-template-columns: 5fr 6fr; gap: 56px; }
+}
