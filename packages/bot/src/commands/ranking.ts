@@ -47,7 +47,7 @@ async function renderPage(
 
   const lines = rows.map((u, i) => {
     const absRank = offset + i + 1;
-    return T.economy.ranking.line(absRank, escapeMd(u.username), u.money);
+    return T.economy.ranking.line(absRank, escapeMd(u.username), u.money, u.discordId === viewerDiscordId);
   });
 
   const footer = viewerRank !== null && viewerRank <= TOP_RANK_LIMIT

@@ -92,7 +92,7 @@ const rankingPage = (page: number, footer: string = E.ranking.topMessage(2), ext
     text(E.ranking.header),
     line,
     text(board
-      .map(([name, money], i) => E.ranking.line(i + 1, name, money))
+      .map(([name, money], i) => E.ranking.line(i + 1, name, money, name === (extra.command?.user ?? YOU)))
       .slice((page - 1) * 10, page * 10)
       .join("\n")),
     { type: "buttons", buttons: nav(`${page} / 2`, page === 1 ? "pagina-2" : undefined, page === 2 ? "pagina-1" : undefined) },
