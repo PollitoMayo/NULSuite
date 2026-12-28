@@ -45,7 +45,6 @@ img.dc-avatar { background: none; }
   font: 13px/1.4 var(--vp-font-family-mono); white-space: pre-wrap;
 }
 .dc-mention { padding: 0 2px; border-radius: 3px; background: rgba(88, 101, 242, 0.3); color: #c9cdfb; font-weight: 500; }
-.dc a.dc-mention:hover { background: #5865f2; color: #fff; }
 .dc-time { padding: 0 2px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); }
 
 .dc-container {

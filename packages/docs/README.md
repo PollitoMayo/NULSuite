@@ -13,7 +13,6 @@ pnpm build:docs   # deja el sitio en packages/docs/.vitepress/dist
 |---|---|
 | La explicación de un comando | `comandos/<comando>.md` |
 | El menú o la ficha de un comando | `.vitepress/data/commands.ts` |
-| La conversación con B.E.L.L. del inicio | `.vitepress/data/bell.ts` |
 | Una vista previa | `.vitepress/data/previews.ts` |
 
 Casi todos los textos del bot y sus colores se importan de `packages/bot/src`, así que cambian solos al volver a publicar. Las excepciones son las frases de `/chambear` y `/crimen`, los resultados de dados y la descripción de `/info`, que están escritos aquí. Las vistas previas muestran las frases por defecto, no las configuradas en cada servidor.

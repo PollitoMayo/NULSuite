@@ -68,7 +68,6 @@ function escapeHtml(s: string): string {
 function inline(s: string): string {
   return s
     .replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a class="dc-mention" href="$2">$1</a>')
     // En las vistas previas `<t:N:R>` lleva minutos, no un timestamp real.
     .replace(/&lt;t:(\d+):R&gt;/g, '<span class="dc-time">en $1 minutos</span>')
     .replace(/&lt;@([^&]+)&gt;/g, '<span class="dc-mention">@$1</span>')
