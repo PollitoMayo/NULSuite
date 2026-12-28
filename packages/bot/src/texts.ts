@@ -300,7 +300,7 @@ export const T = {
     wrongChannel: (channelIds: string[]) =>
       `Este comando solo funciona en ${channelList(channelIds)}\n¡Sigue el protocolo, héroe! 🌙`,
     /** Pie de los avisos que se borran solos. `when` es una marca de tiempo
-     *  relativa de Discord (`<t:…:R>`), que ya se lee "en 5 segundos". */
+     *  relativa de Discord (`<t:…:R>`), que ya se lee "en 10 segundos". */
     selfDestruct: (when: string) => `-# Este mensaje se autodestruirá ${when}`,
     /** Tirada de dados escrita fuera de sus canales asignados. */
     wrongChannelDice: (channelIds: string[]) =>

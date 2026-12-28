@@ -120,8 +120,7 @@ export const event = {
       const inAllowed = allowed.includes(interaction.channelId) || (!!parentId && allowed.includes(parentId));
       if (allowed.length && !inAllowed) {
         await interaction.reply({
-          // Público por ahora; más adelante se volverá efímero.
-          flags:      MessageFlags.IsComponentsV2,
+          flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
           components: [buildWrongChannelContainer(T.commands.wrongChannel(allowed))],
         }).catch(() => null);
         return;

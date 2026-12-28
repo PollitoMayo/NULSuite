@@ -178,10 +178,10 @@ const reminderDmScenes = (cmd: "chambear" | "crimen"): Scene[] => [
 /** Aviso de B.E.L.L. cuando el saldo supera el límite de /chambear y /crimen. */
 const tooRichScene = (cmd: "chambear" | "crimen"): Scene => ({
   id: "demasiado-dinero", label: "Demasiado dinero",
-  caption: "Con más de 🪙 10.000 en tu cuenta, este comando deja de estar disponible. Todo el canal ve el aviso.",
+  caption: "Con más de 🪙 10.000 en tu cuenta, este comando deja de estar disponible. Solo tú ves el aviso.",
   messages: [reply(cmd, SECONDARY, [
     text(E.common.tooRichTitle), line, text(E.common.tooRich(12480)),
-  ])],
+  ], { ephemeral: true })],
 });
 
 export const previews: Record<string, Scene[]> = {
@@ -386,11 +386,11 @@ export const previews: Record<string, Scene[]> = {
   "canal-asignado": [
     {
       id: "denegado", label: "Canal equivocado",
-      caption: "Si el comando tiene canales asignados y lo usas en otro, el bot lo rechaza y nombra los canales permitidos. Todo el canal ve el aviso.",
+      caption: "Si el comando tiene canales asignados y lo usas en otro, el bot lo rechaza y nombra los canales permitidos. Solo tú ves el aviso.",
       channel: "general",
       messages: [reply("chambear", ERROR, [
         text(T.commands.wrongChannelTitle), line, text(T.commands.wrongChannel(["economía", "trabajos"])),
-      ])],
+      ], { ephemeral: true })],
     },
     {
       id: "permitido", label: "Canal correcto",
@@ -460,7 +460,7 @@ export const previews: Record<string, Scene[]> = {
     },
     {
       id: "canal", label: "Otro canal",
-      caption: "Si las tiradas tienen canales asignados y escribes una en otro, el bot te dice dónde usarlas. El aviso se borra solo a los 5 segundos.",
+      caption: "Si las tiradas tienen canales asignados y escribes una en otro, el bot te dice dónde usarlas. El aviso se borra solo a los 10 segundos.",
       channel: "general",
       messages: [
         { user: YOU, content: "1d20+5 ataque al orco" },
@@ -468,7 +468,7 @@ export const previews: Record<string, Scene[]> = {
           replyTo:   { user: YOU, text: "1d20+5 ataque al orco" },
           container: { color: ERROR, blocks: [text(T.commands.wrongChannelTitle), line, text(T.commands.wrongChannelDice(["rol"])), line,
             // En Discord es una marca de tiempo que cuenta hacia atrás.
-            text(T.commands.selfDestruct("en 5 segundos"))] },
+            text(T.commands.selfDestruct("en 10 segundos"))] },
         },
       ],
     },

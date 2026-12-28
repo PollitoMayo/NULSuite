@@ -3,7 +3,7 @@ import { DICE_FEATURE, buildWrongChannelContainer, getCommandChannels } from "..
 import { T } from "../texts.js";
 
 /** Cuánto dura el aviso de "canal equivocado" de las tiradas antes de borrarse. */
-const DICE_WARNING_TTL_MS = 5_000;
+const DICE_WARNING_TTL_MS = 10_000;
 
 /**
  * Rollem-style dice + calculator listener. The message MUST start with a

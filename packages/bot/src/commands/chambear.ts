@@ -49,8 +49,7 @@ export const topLevelCommand: TopLevelCommand = {
 
     if (result.outcome === "TOO_RICH") {
       await interaction.reply({
-        // Público por ahora; más adelante se volverá efímero.
-        flags:      MessageFlags.IsComponentsV2,
+        flags:      MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
         components: [buildTooRichContainer(result.balance)],
       });
       return;
