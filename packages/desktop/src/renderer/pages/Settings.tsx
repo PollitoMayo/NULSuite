@@ -1,13 +1,16 @@
 import { FormEvent, useState } from "react";
-import { getGuildId, setGuildId, useGuildId } from "../hooks/useGuildId.js";
+import { DEV_GUILD_ID, getGuildId, isGuildAllowed, setGuildId, useGuildId } from "../hooks/useGuildId.js";
 import AdminsSection from "../components/AdminsSection.js";
 import AppearanceSection from "../components/AppearanceSection.js";
 
-const PRESETS = [
-  { id: "419723318342582282",  label: "B.E.L.L ( DEV )" },
+const ALL_PRESETS = [
+  { id: DEV_GUILD_ID,          label: "B.E.L.L ( DEV )" },
   { id: "1561587115299573871", label: "B.E.L.L ( QA - Coffee Break )" },
   { id: "1409746136490840067", label: "B.E.L.L ( Nul )" },
 ] as const;
+
+/** DEV solo aparece si este build puede usarlo (ver `DEV_GUILD_ALLOWED`). */
+const PRESETS = ALL_PRESETS.filter((p) => isGuildAllowed(p.id));
 
 export default function Settings() {
   const currentId         = useGuildId();
@@ -27,6 +30,10 @@ export default function Settings() {
 
   function save(e: FormEvent) {
     e.preventDefault();
+    if (!isGuildAllowed(value)) {
+      flash("El servidor de desarrollo no está disponible en esta versión.");
+      return;
+    }
     setGuildId(value);
     flash(value.trim() ? "Guardado." : "Guild ID eliminado.");
   }
@@ -49,7 +56,7 @@ export default function Settings() {
         >
           <h3 style={{ margin: 0 }}>Seleccionar bot</h3>
           <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-            Cambia rápido entre los guilds de los tres entornos del bot. El panel se filtra por este guild.
+            Cambia rápido entre los guilds de los entornos del bot. El panel se filtra por este guild.
           </p>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
